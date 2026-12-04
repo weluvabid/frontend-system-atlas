@@ -1,0 +1,67 @@
+---
+id: 'subscription-and-entitlement-management'
+title: 'Subscription and entitlement management'
+domain: 'product-systems'
+summary: 'Model plans, billing lifecycle and effective feature access without trusting stale client-side subscription state.'
+difficulty: 'advanced'
+minutes: 20
+tags: ['subscriptions', 'entitlements', 'billing']
+searchTerms:
+  [
+    'subscription management',
+    'feature entitlements',
+    'billing state',
+    'plan limits',
+    'feature flags',
+  ]
+prerequisites:
+  ['frontend-security-and-permission-boundaries', 'data-fetching-and-cache-architecture']
+related: ['checkout-and-payment-workflow', 'frontend-state-ownership', 'analytics-dashboard']
+featured: false
+---
+
+Subscription interfaces combine commercial state with access control. A user may have a plan, add-ons, trial time, usage limits, grace periods and organisation-level overrides. The frontend needs to explain what is available, but it must not become the authority that grants access.
+
+## Separate billing facts from effective entitlements
+
+A subscription is a billing relationship with a lifecycle: trialing, active, past due, paused, cancelled or expired, depending on the provider and product rules. Entitlements are the effective capabilities granted to an identity or organisation at a point in time. They may derive from a plan, add-ons, contract overrides, trial grants or a temporary support adjustment.
+
+Do not infer access directly from a plan name in the UI. Model effective entitlements as a server-resolved projection, for example capabilities plus quantitative limits and validity metadata. The billing provider remains authoritative for payment events; the product's entitlement service applies product policy and publishes the effective result.
+
+## Make entitlement scope explicit
+
+Decide whether access belongs to a user, workspace, organisation, project or resource. A person may be a member of several organisations with different plans. Every request and cache key must include the relevant scope. Switching workspaces must not briefly expose the previous workspace's limits or features.
+
+Represent boolean capabilities separately from quantitative limits. `can_export` and `max_projects` have different semantics. Limits also need a measurement window and counting rule: current concurrent seats, seats ever invited, monthly exports or storage bytes. Ambiguous limits create support disputes and inconsistent UI.
+
+## Treat the client as a projection
+
+The client fetches effective entitlements for rendering upgrade prompts, disabling unavailable actions and explaining usage. APIs still enforce the entitlement at execution time. A stale client may show an action that has just been revoked; the server response must be authoritative and the UI should refresh its entitlement projection.
+
+Do not ship secret plan logic or trust a locally stored `isPremium` flag. Persisted caches may improve startup but should carry scope, revision and expiry. On identity or organisation change, invalidate the projection. For high-impact actions, rely on the server's decision rather than a long-lived cached capability.
+
+## Handle lifecycle transitions as events
+
+Payment and subscription changes often arrive asynchronously through webhooks. Events can be duplicated, delayed or delivered out of order. The backend should verify signatures, deduplicate provider event IDs and reconcile against the provider's current subscription state when event ordering is uncertain. The frontend should consume the resulting product state, not attempt to interpret raw payment events.
+
+A payment can succeed while the browser times out. The UI should show a pending or processing state and reconcile by querying the durable checkout or subscription operation. Do not prompt the user to pay again until the previous attempt's outcome is known.
+
+Grace periods, cancellation-at-period-end and immediate revocation are product policies. Make them explicit in the entitlement projection, including effective-from and effective-until timestamps. A cancellation request is not necessarily an immediate loss of access.
+
+## Model usage limits as server decisions
+
+A client-side counter is useful feedback, not enforcement. Concurrent requests can exceed a limit if the server performs a read-then-write check without an atomic reservation or transaction. For scarce resources such as seats, storage quota or API credits, the server needs an atomic consume/reserve operation and a defined release or reconciliation path.
+
+The UI should distinguish approaching a limit, reaching a hard limit and temporarily being unable to determine usage. If usage is eventually consistent, display freshness and avoid claiming exactness. Explain whether overage is blocked, billed or allowed temporarily.
+
+## Keep feature flags distinct from entitlements
+
+Feature flags control rollout, experimentation and operational kill switches. Entitlements control what a customer has purchased or been granted. A feature may require both a rollout flag and an entitlement, but combining the two into one opaque boolean makes incidents and support difficult to diagnose.
+
+Evaluate access as a clear policy at the server boundary. Return reason codes suitable for the client, such as plan restriction, usage limit, unavailable rollout or insufficient role. Avoid leaking internal policy details that would expose other tenants or security-sensitive rules.
+
+## Interview exercise
+
+Design subscription management for a multi-tenant SaaS product with monthly and annual plans, trials, seat limits, add-ons and cancellation at period end. Start with one organisation and synchronous billing confirmation. Then add delayed webhooks, multiple admins changing seats concurrently, a payment timeout and a user belonging to several organisations.
+
+Explain the billing-to-entitlement projection, event reconciliation, cache scope, atomic limit enforcement and the exact UI states for pending, past-due and cancelled subscriptions.

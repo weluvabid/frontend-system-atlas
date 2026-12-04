@@ -52,3 +52,35 @@ After each drill, score whether you clarified the requirement, identified the au
 ## Reconstruct without notes
 
 Return to a system after a gap and redraw it from memory. Then compare your design with the article and note what you omitted. The gaps reveal whether you learned the underlying model or only recognised the original explanation.
+
+## Drill: structured document editor
+
+Design an editor with headings, lists, links and undo/redo. Then add comments anchored to text, simultaneous editing and offline work. Explain the document schema, transaction model, selection mapping, history and collaboration strategy. Change the constraint again: the document is large enough that full-document rendering and serialisation become expensive.
+
+## Drill: schema-driven form engine
+
+Design a form builder with conditional fields, remote validation and resumable drafts. Then introduce schema revisions while users have open drafts, 500-field forms and multiple tabs editing the same response. Explain dependency evaluation, hidden-answer policy, migration and submission idempotency.
+
+## Drill: subscription and entitlements
+
+Design plan selection, trials, seat limits and cancellation. Then make billing webhooks delayed and duplicated, allow two admins to change seats concurrently and add users who belong to multiple organisations. Explain the billing-to-entitlement boundary, effective access, usage enforcement and stale client state.
+
+## Drill: browser IDE
+
+Design a browser IDE with a file tree, editor, diagnostics and code execution. Then add large repositories, untrusted code, collaborative editing and a dropped connection during a run. Explain worker boundaries, project revisions, execution isolation, job identity and log backpressure.
+
+## Score the design against observable decisions
+
+Do not award points for naming technologies. A useful review asks whether the design made these decisions explicit:
+
+- **Requirements:** did it distinguish user-visible behaviour from scale assumptions and operational constraints?
+- **Authority:** did it identify which system owns each durable fact and which state is only a projection?
+- **Model:** are identities, revisions, transitions and invariants concrete enough to implement?
+- **Boundaries:** are responsibilities and contracts clear, including what must not cross a boundary?
+- **Concurrency:** does it handle duplicate commands, stale responses, simultaneous edits and ordering where relevant?
+- **Failure:** does it distinguish definite rejection from an unknown outcome and explain recovery?
+- **Cost:** are rendering, memory, network, storage and background work bounded?
+- **Security:** does the server enforce permissions and treat user-controlled data as untrusted?
+- **Trade-offs:** can the candidate explain what a simpler alternative would sacrifice?
+
+For a 35-minute interview, spend roughly five minutes on requirements and the core model, fifteen on the critical flow and boundaries, ten on failure and scale, and the final five on trade-offs and follow-up changes. Adjust the split when the interviewer steers the discussion; it is a pacing aid, not a script.

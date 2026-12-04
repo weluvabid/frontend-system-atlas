@@ -45,6 +45,14 @@ Useful platform measures include time to create a new route or form, duplicated 
 
 A shared component should cover common behaviour without preventing product teams from meeting real needs. Define extension points and ownership boundaries. If every consumer needs a different override, the abstraction may be at the wrong level. If a component exposes every internal detail, it is not a stable contract.
 
+## Choose runtime composition only when deployment independence is real
+
+A shared component package, a monorepo and a runtime-composed microfrontend solve different problems. A package gives compile-time reuse and usually ships with the application. Runtime composition can let teams deploy independently, but it introduces network availability, version compatibility, shared dependency and cross-application failure concerns.
+
+Define the host contract before selecting a mechanism: route ownership, authentication context, design tokens, event contracts, error isolation, telemetry and version negotiation. Avoid a global event bus that becomes an undocumented shared database. Prefer narrow, versioned messages and explicit ownership of state. If a remote module is unavailable, decide whether the route fails closed, shows a fallback or can continue with a cached compatible version.
+
+Do not choose module federation merely because teams are separate. If coordinated releases are acceptable, build-time composition is often simpler and more reliable. Runtime independence is valuable only when the organisation can operate the resulting distributed frontend system.
+
 ## Interview exercise
 
 Design a frontend platform for 12 product teams across three applications. Explain package boundaries, token governance, release strategy, migration support and how teams can contribute without creating a central bottleneck.

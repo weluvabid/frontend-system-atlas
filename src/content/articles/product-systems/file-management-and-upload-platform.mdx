@@ -81,6 +81,14 @@ Cancelling an upload should stop further transfer and request cleanup of incompl
 
 For a folder browser, file metadata and binary content have different cache and permission boundaries. Re-check access on download and mutation. Signed URLs should be short-lived and scoped to one object and operation. Never expose a long-lived storage credential in the client bundle.
 
+## Make finalisation and object visibility atomic
+
+Uploading chunks is not the same as publishing a file. Keep incomplete uploads in a private staging state. Finalisation verifies the expected parts, size and checksum, then creates or transitions the file metadata record. Readers should see either no file or a fully finalised object, never a partially assembled binary presented as complete.
+
+Treat the object store and metadata database as separate systems. If object assembly succeeds but the metadata transaction fails, a reconciliation job must detect and clean up or complete the orphan. If metadata is committed but the object is unavailable, expose a recoverable processing or unavailable state rather than a successful download link. Make finalisation idempotent by upload ID and expected manifest.
+
+Uploads also need quota reservation and abuse controls. Reserve capacity before accepting large transfers, release it on cancellation or expiry, and reconcile actual stored bytes after finalisation. Enforce per-tenant limits and content policy on the server; client-side file type checks are only usability hints.
+
 ## Interview exercise
 
 Design uploads for files up to 5 GB over unstable mobile networks. Users can pause, resume, cancel and navigate away. Explain chunking, concurrency limits, progress states, session persistence, finalisation and permission checks.

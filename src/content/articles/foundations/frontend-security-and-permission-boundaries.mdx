@@ -55,6 +55,18 @@ Cookies and script-readable tokens have different threat models. Cookie-based se
 
 Cross-origin requests, embedded content and third-party integrations introduce additional trust boundaries. Restrict allowed origins, minimise granted capabilities and avoid treating a successful CORS preflight as authorisation. The server still decides whether the authenticated principal may perform the operation.
 
+## Partition every cache and subscription by authority
+
+A cache key for private data needs more than a resource ID. Include the tenant or workspace, relevant principal scope and any permission-sensitive query dimensions. On an organisation switch, invalidate or partition query caches, persisted drafts, service-worker caches and realtime subscriptions together. A cache that is correctly keyed in the data-fetching library can still leak through a global in-memory selector or a shared worker.
+
+Realtime connections need the same discipline as HTTP requests. Authorise subscription creation, re-check access when the server's policy requires it, and revoke or close subscriptions when membership changes. Do not assume that an open WebSocket remains authorised forever. Messages should carry enough resource identity for the client to reject data belonging to a different active scope.
+
+## Treat permission changes as concurrent state transitions
+
+A permission can be revoked while a mutation is in flight. The UI may optimistically show a pending action, but the server must evaluate the permission at commit time. If access is denied, reconcile the affected projection and preserve unrelated local work. For sensitive workflows, avoid optimistic success; use a pending state until the authoritative result arrives.
+
+The same applies to background work. A queued export or offline mutation should retain the initiating identity and scope. Before execution, the server must re-authorise it. A queued command must never silently inherit the permissions of whichever user happens to be signed in later.
+
 ## Interview exercise
 
 Design a multi-tenant admin application. A user can switch organisations, invite members and edit billing settings. Explain which permissions the frontend needs, which checks remain server-side, how cached data is isolated and what happens to an in-flight request and queued offline operation during an organisation switch.

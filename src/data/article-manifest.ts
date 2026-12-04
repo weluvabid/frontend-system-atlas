@@ -32,4 +32,8 @@ export const ARTICLE_MANIFEST = [
   'search-and-autocomplete',
   'spreadsheet-application',
   'visual-workflow-builder',
+  'rich-text-editor-and-document-model',
+  'schema-driven-form-engine',
+  'subscription-and-entitlement-management',
+  'browser-based-ide',
 ] as const;

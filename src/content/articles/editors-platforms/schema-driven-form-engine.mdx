@@ -1,0 +1,78 @@
+---
+id: 'schema-driven-form-engine'
+title: 'Schema-driven form engine'
+domain: 'editors-platforms'
+summary: 'Design dynamic forms with typed schemas, dependency evaluation, validation, drafts and versioned submissions.'
+difficulty: 'advanced'
+minutes: 22
+tags: ['forms', 'schema-driven-ui', 'validation']
+searchTerms:
+  [
+    'schema driven forms',
+    'dynamic form engine',
+    'form renderer',
+    'conditional fields',
+    'form validation',
+  ]
+prerequisites: ['frontend-state-ownership', 'frontend-security-and-permission-boundaries']
+related: ['visual-workflow-builder', 'enterprise-data-grid', 'frontend-platform-and-design-system']
+featured: true
+---
+
+A schema-driven form engine turns a data contract into an interactive interface. The challenge is not rendering a list of fields. It is defining a schema language that can evolve, evaluating dependencies predictably, validating at the right boundaries and preserving user input when the form changes.
+
+## Separate schema, answers and presentation
+
+Treat the form definition, the user's answers and the rendered controls as separate models. The schema describes fields, types, constraints, visibility rules, dependencies and submission semantics. Answers are keyed by stable field IDs. The renderer maps supported schema nodes to UI components.
+
+Do not use field labels as identifiers; labels change and can be localised. Avoid encoding arbitrary JavaScript expressions in schemas. Define a constrained rule language with explicit operators, typed operands and bounded evaluation. This keeps schemas portable, inspectable and safe to execute.
+
+Presentation metadata can specify help text, grouping and layout, but it should not redefine validation semantics. A field may render as a select or radio group without changing its underlying value type.
+
+## Define a small, versioned schema language
+
+Start with a deliberately small set of field types: text, number, boolean, date, single choice, multiple choice and structured group. Each type defines its value representation, empty state, parsing rules and validation behaviour. For example, an empty numeric input is not automatically zero, and a date-only value should not accidentally become a timezone-shifted timestamp.
+
+Version schemas explicitly. A published form definition should be immutable or have a revision. Draft edits create a new revision. Submissions record the schema revision they were validated against, so later changes do not reinterpret historical answers.
+
+Validate schemas before publishing: unique IDs, supported types, valid references, bounded nesting, valid dependency graphs and known rule operators. Reject unknown executable constructs rather than attempting best-effort interpretation.
+
+## Evaluate dependencies as a graph
+
+Conditional visibility, computed defaults and derived values create dependencies between fields. Represent those relationships explicitly. When one answer changes, evaluate only affected rules in topological order. Detect cycles during schema validation rather than allowing runtime recursion.
+
+Define what happens when a field becomes hidden. Common policies include retaining its answer, clearing it, or excluding it from submission. There is no universal choice: retaining helps users when a condition toggles back; clearing may be required when hidden data must not be submitted. Make the policy explicit per schema or field and enforce it consistently in client and server validation.
+
+Computed values should be distinguishable from user-entered answers. If users can override a computed value, model that override explicitly rather than silently replacing the derived result on every dependency change.
+
+## Make validation layered and deterministic
+
+Use synchronous validation for local feedback: required fields, type checks, length, ranges and simple cross-field rules. Run expensive or remote checks asynchronously and associate each result with the answer revision that triggered it. If the user changes the field while a request is in flight, ignore the stale response.
+
+Debounce remote validation where appropriate, cancel superseded requests and expose pending, valid, invalid and unavailable states separately. A failed uniqueness check service is not proof that the value is invalid. Submission must always be validated authoritatively on the server because client rules can be bypassed or become stale.
+
+Cross-field validation needs stable error ownership. A date range error might belong to the range group rather than whichever input happened to change last. Return structured errors with field or group paths so the renderer can focus and announce them accessibly.
+
+## Preserve drafts across schema changes
+
+Drafts should store form ID, schema revision, answer values and a local revision. When a new schema revision arrives, run an explicit migration: map renamed fields, convert compatible values, preserve unknown values for recovery or mark fields for user review. Never silently discard answers because a field disappeared.
+
+A draft autosave should be debounced but durable enough for the product's risk. Use a revision or operation ID so retries are idempotent. If multiple tabs edit the same draft, coordinate through a revision check or a single-writer lease; do not let last response arrival decide which draft wins.
+
+## Submit as a durable workflow
+
+Submission is a command with an identity, not a button click. Create a submission ID before sending and reuse it on retries. The server validates against the exact schema revision, applies business rules and returns a durable result. A timeout after submission is ambiguous: query the submission ID before allowing a second logical submission.
+
+For multi-step forms, distinguish navigation progress from persisted progress. Moving to the next step does not necessarily mean the server has accepted the current data. Define whether partial saves are drafts, whether steps have independent validation and how users resume after a session expires.
+
+## Treat schemas as untrusted configuration
+
+Even internally authored schemas can be malformed or compromised. Enforce limits on nesting, field counts, option counts, regex complexity and rule evaluation cost. Do not execute schema-provided code. Escape labels and help text, validate URLs for links and constrain custom component registries to trusted implementations.
+
+The server must enforce tenant ownership, field-level permissions and submission policy. A hidden field is not a protected field. If a form contains sensitive or role-restricted values, the API must decide which fields can be read or written for the current identity.
+
+## Interview exercise
+
+Design a form builder used by operations teams to create onboarding forms. Forms support conditional fields, remote validation, drafts and multi-step submission. Start with 30 fields and one schema revision. Then add 500-field forms, schema changes while users have drafts, multiple tabs and intermittent connectivity.
+
+Explain the schema language, dependency evaluation, hidden-answer policy, validation lifecycle, migration strategy and idempotent submission flow. Trace a field change that invalidates an in-flight remote validation request and a schema update that arrives while a user is editing.

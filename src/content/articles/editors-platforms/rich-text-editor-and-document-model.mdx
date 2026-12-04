@@ -1,0 +1,69 @@
+---
+id: 'rich-text-editor-and-document-model'
+title: 'Rich-text editor and document model'
+domain: 'editors-platforms'
+summary: 'Design structured editing around document transactions, selections, history, collaboration and safe rendering.'
+difficulty: 'advanced'
+minutes: 25
+tags: ['rich-text-editor', 'document-model', 'transactions']
+searchTerms: ['rich text editor', 'document model', 'editor architecture', 'prosemirror', 'lexical']
+prerequisites: ['collaborative-editor', 'frontend-state-ownership']
+related: ['spreadsheet-application', 'collaborative-editor', 'file-management-and-upload-platform']
+featured: true
+---
+
+A rich-text editor is not a `contenteditable` element with a toolbar attached. It is a structured document model with a view that happens to be editable. The browser can provide input primitives, selection APIs and rendering, but the application must define valid documents, editing semantics, history, persistence and collaboration.
+
+## Define a document schema before choosing the editing surface
+
+Represent content as a tree or another explicitly structured model: document, block nodes, inline nodes, text runs and marks. A paragraph may contain text and links; a list contains list items; a table contains rows and cells. Each node type has allowed children and attributes. This schema is the contract for parsing, commands, validation, rendering, clipboard conversion and persistence.
+
+Do not make arbitrary DOM the canonical document. Browser editing can introduce markup and selection behaviour that differs across engines. Parse input into the schema, normalise it and render from the model. Keep unsupported HTML inert or convert it through a narrow allowlist. Persist semantic content, not browser-generated styling noise.
+
+Stable node identity is useful for comments, annotations and collaboration, but it has costs: IDs must survive splits, joins, paste and import. If stable IDs are not needed by product features, positions plus transaction mapping may be simpler.
+
+## Treat every edit as a transaction
+
+An editing command should transform one valid document state into another. A transaction contains operations such as insert text, replace a range, split a block, apply a mark or move a node. Validate the result against the schema and publish one coherent state change.
+
+This makes multi-step behaviour composable. Pressing Enter in a list may split a list item, create a paragraph or exit the list depending on context. A paste can insert several nodes, normalise them and update selection as one user-visible operation. Toolbar actions should dispatch commands against the current selection rather than mutate DOM nodes directly.
+
+Transactions also create a natural boundary for plugins, history, collaboration and analytics. Keep commands deterministic where possible: the same operation against the same document revision should produce the same result.
+
+## Model selection independently from the DOM
+
+A selection is a document-level range or cursor, not merely `window.getSelection()`. The DOM selection is an adapter between browser input and model positions. When the view rerenders, the editor maps the model selection back into the DOM.
+
+Selections need defined behaviour across inline marks, block boundaries, tables, embeds and deleted content. Mapping a selection through a transaction is essential: inserting text before the cursor should move the cursor; deleting the selected range should place it at a valid nearby position. A selection that refers to a node removed by a remote update needs a deterministic fallback.
+
+Keep focus, composition and selection distinct. IME composition is an in-progress text input session; rerendering or normalising the composing DOM too aggressively can corrupt input. Defer conflicting transformations until composition ends and test input methods beyond a US keyboard.
+
+## Make history transaction-aware
+
+Undo and redo should operate on semantic transactions, not snapshots of the entire DOM. Group adjacent typing into a single history item using time and selection boundaries; keep paste, formatting and structural commands as deliberate boundaries. Store inverse operations or enough information to derive them safely.
+
+History must account for remote operations if collaboration exists. Undoing a local insertion should remove that insertion without erasing another user's later edit. This is one reason collaborative editors use operation-aware history rather than rewinding a global document snapshot.
+
+## Separate editor state from persistence
+
+The editor should update locally without waiting for a network round trip. Persist transactions or compacted document snapshots asynchronously. Each save needs a document identity, revision and operation identity. Retry an uncertain save with the same operation ID; otherwise a timeout can duplicate an edit.
+
+A save response may arrive after newer local edits. Apply acknowledgement to the revision it represents, not by replacing the current document with an older snapshot. If the server rejects a transaction because the base revision is stale, rebase it when the model supports that operation or surface a recoverable conflict. Never silently discard local work.
+
+## Collaboration changes the operation model
+
+For simultaneous editing, choose an explicit consistency model: operational transformation, a CRDT, or a server-serialized command protocol. The choice depends on offline requirements, data model complexity, expected concurrency and whether the product needs arbitrary peer-to-peer editing. A CRDT is not a free checkbox; it changes identity, storage, compaction and schema-evolution requirements.
+
+Presence, cursors and comments are not the document itself. Treat them as separate ephemeral or separately persisted data with their own permissions and expiry. A disconnected collaborator should not prevent local editing, and stale presence should not be mistaken for an active user.
+
+## Render safely and keep the view responsive
+
+Render schema nodes through controlled components. Never execute pasted HTML or treat document content as trusted application markup. Links, embeds, images and custom nodes need URL and attribute policies. The server must validate document structure and permissions too; client validation is for responsiveness, not authority.
+
+Large documents need viewport-aware rendering, incremental decorations and bounded plugin work. Virtualising editable content is harder than virtualising read-only text because selection, accessibility and browser editing depend on mounted DOM. Start with pagination or block-level windowing only when document size requires it, and preserve stable mapping between document positions and rendered blocks.
+
+## Interview exercise
+
+Design a document editor supporting headings, lists, links, undo/redo, autosave and comments. Start with one user and a document of a few pages. Then introduce large documents, offline editing and two concurrent collaborators.
+
+Explain the schema, transaction API, selection mapping, history grouping, persistence protocol and collaboration model. Trace a paste followed by a network timeout. State what remains locally durable, how retries avoid duplication and how a remote edit affects the local selection.

@@ -15,8 +15,8 @@ the destination browser import that image. Validate and preview the payload befo
 merge or replace.
 
 The payload uses a format version, manifest fingerprint, packed two-bit states, indexed reading
-records, and a CRC. See [the protocol document](../progress-transfer-protocol.md) for the exact
-layout.
+records, and a CRC. The implementation lives in `src/lib/progress/qr.ts`, with protocol and
+validation coverage in `tests/progress-qr.test.mjs`.
 
 ## Consequences
 

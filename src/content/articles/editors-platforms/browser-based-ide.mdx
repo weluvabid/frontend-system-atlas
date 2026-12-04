@@ -1,0 +1,73 @@
+---
+id: 'browser-based-ide'
+title: 'Browser-based IDE'
+domain: 'editors-platforms'
+summary: 'Design a browser IDE around project files, language services, isolated execution and resilient workspace state.'
+difficulty: 'advanced'
+minutes: 26
+tags: ['browser-ide', 'web-workers', 'developer-tools']
+searchTerms:
+  [
+    'browser based IDE',
+    'online code editor',
+    'web IDE architecture',
+    'language server',
+    'code execution sandbox',
+  ]
+prerequisites: ['file-management-and-upload-platform', 'frontend-platform-and-design-system']
+related:
+  ['plugin-based-frontend-platform', 'collaborative-editor', 'frontend-reliability-and-recovery']
+featured: false
+---
+
+A browser IDE is several systems sharing one workspace: an editor, a project file model, language tooling, build and execution infrastructure, terminal output, diagnostics and persistence. The editor surface is only one part. The difficult boundaries are between responsive local interaction and expensive or untrusted computation.
+
+## Model the workspace independently from the editor
+
+Represent a project as a tree of files with stable identities, paths, content revisions and metadata. Tabs, selections, open panels and cursor positions are workspace UI state; file contents are project state. A rename must update references and open tabs by file identity rather than relying on a path string that has changed.
+
+Define file operations as commands: create, rename, move, delete and update content. Validate path rules, prevent traversal and define case-sensitivity semantics. Keep unsaved buffers distinct from persisted file contents. Closing a tab should not silently discard a dirty buffer.
+
+For large projects, do not load every file into memory at startup. Fetch directory metadata and file content on demand, cache bounded working sets and keep an index for language tooling separately from the rendered file tree.
+
+## Keep typing off the critical path
+
+The editor must remain responsive while parsing, indexing, diagnostics and builds run. Use workers for CPU-heavy tasks that can execute in the browser, such as syntax parsing, local search or formatting. Keep the main thread responsible for input, selection and rendering.
+
+Every background request should carry project identity, file identity and revision. If diagnostics for revision 12 arrive after the user has typed revision 13, discard or mark them stale. Debounce expensive analysis, cancel superseded work where possible and bound worker queues. A worker is not a license for unbounded memory or unlimited tasks.
+
+Language intelligence may run locally, remotely or in a hybrid model. Local workers reduce network dependency but consume device resources and may not support full language servers. Remote language services offer richer environments but introduce latency, privacy boundaries and per-workspace cost. Choose per language and product requirement rather than assuming one model fits all.
+
+## Separate language services from code execution
+
+Language services parse and analyse code; execution runs user-controlled programs. They have different trust and resource models. Autocomplete, diagnostics and symbol navigation should not require executing project code.
+
+A browser worker is not a security sandbox for arbitrary hostile code. Same-origin access, browser APIs, resource exhaustion and escape paths depend on the execution environment. Untrusted execution belongs in a strongly isolated server-side sandbox or a deliberately constrained runtime with explicit capabilities, CPU and memory limits, filesystem boundaries, network policy and teardown.
+
+Never run arbitrary submitted code in the application origin. A separate origin alone is not a complete sandbox if credentials, privileged APIs or permissive messaging cross the boundary. Treat iframe sandbox flags, CSP, origin isolation and message validation as defence in depth, not substitutes for a secure execution service.
+
+## Make builds and runs durable operations
+
+A run request should identify the project revision, entry point, environment and operation ID. The server creates a job and returns a durable run identity. Logs and status updates are streams or paginated records associated with that run. If the connection drops, the client reconnects to the same run rather than starting a duplicate execution.
+
+Builds can be queued, cancelled or superseded. Bound concurrent jobs per user and tenant; apply CPU, memory, wall-clock and output limits. Kill processes on cancellation and workspace expiry. Treat compiler output and terminal output as untrusted text. If output is streamed, apply backpressure and truncate or rotate excessive logs.
+
+A stale build result must not be presented as the result of the current editor contents. Show the revision or commit being executed and make the relationship between current buffer, saved project and running build explicit.
+
+## Persist files and recover workspace state
+
+Autosave should be revision-aware. Save operations include file ID, base revision and operation identity. If a save response is lost, retry idempotently. If another tab or collaborator changed the file, reconcile against the canonical revision rather than overwriting it.
+
+Workspace layout can be stored separately from project content and restored independently. Browser storage is a cache, not the only durable copy unless the product explicitly promises local-only projects. For offline support, persist pending operations and define how they reconcile when the server becomes available.
+
+## Design collaboration and extensions as separate boundaries
+
+Collaborative editing requires a document concurrency model; sharing a workspace does not automatically solve simultaneous edits. Presence, terminal sessions, file changes and project permissions have different lifetimes and access rules. Define which are shared and who can observe or control them.
+
+Extensions should use versioned APIs and explicit capabilities. A plugin that can read every project file or execute terminal commands is highly privileged. Use narrow permission grants, user consent where appropriate, isolation and auditable lifecycle events. Do not let extension failures crash the editor shell.
+
+## Interview exercise
+
+Design a browser IDE for TypeScript projects with a file tree, editor, autocomplete, diagnostics, build and run. Start with a single user and small projects. Then add large repositories, collaborative editing, untrusted code execution, intermittent network and per-tenant resource limits.
+
+Explain the workspace model, revision protocol, worker boundaries, language-service placement, execution isolation, log streaming and recovery after a lost connection. Trace a run request while the user continues editing and explain how the UI avoids presenting stale output as current.
