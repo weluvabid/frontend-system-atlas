@@ -14,6 +14,8 @@ The areas are `foundations`, `product-systems`, `realtime-offline`, `editors-pla
 
 Each article has a stable kebab-case `id`, title, area (`domain`), summary, difficulty, estimated reading time, tags, optional search terms, prerequisites, related articles and a featured flag. `src/content.config.ts` is the source of truth for the schema.
 
+Estimate `minutes` from the article's prose at roughly 180 words per minute, rounded up, with a three-minute minimum. Exclude code blocks and frontmatter; do not inflate the estimate for time spent practising an exercise.
+
 IDs are used by routes, search, relationships, reading progress and QR transfer. Treat an ID change as a migration. Append new IDs to `src/data/article-manifest.ts`; never reorder, reuse or remove an existing entry. The manifest has a 150-article transfer limit. This is a compatibility constraint, not a catalogue target.
 
 ## Relationships
