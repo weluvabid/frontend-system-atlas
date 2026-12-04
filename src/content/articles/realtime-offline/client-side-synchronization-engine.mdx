@@ -12,40 +12,56 @@ related: ['offline-first-application', 'cross-tab-coordination', 'collaborative-
 featured: true
 ---
 
-A sync engine is useful when several parts of an application need the same offline and recovery guarantees. It should not become a generic abstraction before the product has a clear synchronisation contract. Start with the operations and invariants that need coordination.
+import ArchitectureDiagram from '../../../components/article/ArchitectureDiagram.astro';
+
+An offline-first feature decides what the user can do without a connection. A synchronisation engine solves a narrower problem: how durable local operations are scheduled, acknowledged and reconciled with a remote authority. Keep it as infrastructure for several features only when they genuinely share the same protocol.
+
+<ArchitectureDiagram
+  title="A sync cycle has a push phase and a pull phase"
+  description="Push operations, apply acknowledgements and remote changes before advancing the cursor."
+  nodes={[
+    { id: 'outbox', x: 24, y: 54, title: 'Durable outbox', detail: 'Ordered pending operations' },
+    { id: 'push', x: 264, y: 54, title: 'Push batch', detail: 'Bounded and idempotent' },
+    { id: 'server', x: 504, y: 54, title: 'Remote authority', detail: 'Acknowledge and sequence' },
+    { id: 'pull', x: 744, y: 54, title: 'Pull and checkpoint', detail: 'Apply before advancing' },
+  ]}
+  edges={[
+    { from: 'outbox', to: 'push', label: 'pending work' },
+    { from: 'push', to: 'server', label: 'operations' },
+    { from: 'server', to: 'pull', label: 'acks and changes' },
+  ]}
+/>
 
 ## Represent intent as operations
 
-Store local mutations in a durable outbox. Each operation has a stable ID, entity identity, expected revision where relevant, payload and dependency information. The operation ID supports idempotent retries; the expected revision allows the server to reject stale writes rather than silently overwrite newer state.
+Store local mutations in a durable outbox. Each operation needs a stable ID, entity identity, expected revision where relevant, payload, creation order and dependency information. The operation ID makes retries idempotent; the expected revision lets the server reject stale writes rather than silently overwrite newer state.
 
-An entity snapshot and its pending operations are different things. The UI may render an optimistic projection by applying pending operations over the last confirmed snapshot. When an acknowledgement arrives, update the base snapshot and remove the accepted operation, then recompute the projection. This avoids treating an optimistic value as confirmed truth.
+Keep the last confirmed entity snapshot separate from pending operations. The UI can render an optimistic projection by applying pending operations over that snapshot. When an acknowledgement arrives, update the confirmed base, remove the accepted operation and recompute the projection. This avoids treating an optimistic value as confirmed truth.
 
-## Schedule work with bounded concurrency
+## Define the protocol before the scheduler
 
-Not every operation can run in parallel. Updates to one entity may need ordering, while uploads for unrelated entities can proceed concurrently. Use per-entity sequencing or dependency edges and a global concurrency limit. Apply backoff with jitter to transient failures; pause on authentication errors and surface permanent validation or conflict errors.
+Specify whether the client pushes operations, pulls remote changes or does both. A common cycle uploads a bounded batch, receives per-operation acknowledgements and then pulls changes after the last durable cursor. Responses need enough information to advance the local checkpoint safely.
 
-## Make reconciliation explicit
+Apply a page of remote changes and update its cursor in one local transaction where possible. Do not advance the checkpoint before those changes are durably applied; otherwise a crash can make the client believe it consumed data that never reached its local database. If a batch is partially accepted, the protocol must identify exactly which operations can be retried.
 
-An acknowledgement should identify the operation and return the server's canonical revision or representation. If a response is lost, retry the same operation ID. If the server reports a revision conflict, fetch the latest entity and apply the domain's conflict policy. Do not silently retry a rejected operation with a new identity.
+## Schedule with bounded concurrency
 
-## Specify the sync protocol
+Not every operation can run in parallel. Updates to one entity may need ordering, while unrelated uploads can proceed concurrently. Use per-entity sequencing or explicit dependency edges, plus a global concurrency and payload limit. Apply backoff with jitter to transient failures, pause on authentication errors and surface permanent validation or conflict errors to the owning feature.
 
-A sync engine needs a cursor or revision model, an operation identity, retry semantics and a conflict response. Define whether the client pushes operations, pulls changes or does both. A common pattern is to upload a bounded batch of pending operations, receive acknowledgements and then pull remote changes after the last cursor. The server should make retries idempotent and return enough information to advance the local checkpoint safely.
+Backpressure matters when the user creates work faster than the network can drain it. Bound the outbox, batch size, active requests and retry queue. Prioritise operations required for the current workflow, but do not starve older work indefinitely. Expose pending age and backlog size so the UI can explain a slow sync rather than displaying a spinner forever.
 
-Do not advance the checkpoint before the corresponding changes are durably applied locally. Otherwise a crash can cause the client to believe it has consumed changes that never reached its local database. Apply a page of remote changes and update its cursor in one local transaction where possible.
+## Make acknowledgements and conflicts explicit
 
-## Make batches bounded and resumable
+An acknowledgement should identify the operation and return the canonical revision or representation. If a response is lost, retry the same operation ID. If the server reports a revision conflict, fetch the latest entity and ask the owning domain to apply its policy. The sync engine transports and tracks operations; it should not invent one universal merge rule for every entity.
 
-A large offline backlog should not become one enormous request. Use bounded batches by operation count or payload size, preserve dependencies between operations and apply backpressure when the server is throttling. A partially accepted batch needs per-operation acknowledgements or a clear atomicity contract. The client must know exactly which operations are safe to retry.
+Classify outcomes distinctly: accepted, already applied, retryable failure, authentication required, validation rejection and conflict. Do not retry a permanent rejection with a new identity. Preserve enough local information for the feature to explain the rejected intent and offer a deliberate recovery action.
 
-## Handle schema evolution
+## Survive upgrades and restarts
 
-A client may reconnect after several application releases. Pending operations created by an older version need a supported migration or a clear rejection path. Version operation payloads and keep migrations deterministic. If the server no longer understands an old operation, preserve the user's data and offer a recovery path rather than silently dropping it.
+A client may reconnect after several application releases. Pending operations created by an older version need a supported migration or a clear rejection path. Version operation payloads and keep migrations deterministic. If the server no longer understands an old operation, preserve the user's data and provide a recovery path rather than silently dropping it.
 
-## Sync is not always conflict-free
-
-The server may reject an operation because the entity was deleted, permission changed or a newer revision invalidated the base state. Classify conflicts by domain and expose them to the owning feature. The sync engine transports and tracks operations; it should not invent a universal merge rule for every business entity.
+The scheduler must also survive tab closure and browser restart. Persist operation state before dispatch, treat a process crash as an unknown outcome and rely on idempotent replay. A lease or browser lock can reduce duplicate workers across tabs, but server idempotency remains the correctness boundary.
 
 ## Interview exercise
 
-A client has 300 queued mutations across 40 records and reconnects. Some operations depend on earlier edits; some are now invalid because permissions changed. Design scheduling, idempotency, retry, conflict handling and progress reporting.
+A client has 300 queued mutations across 40 records and reconnects. Some operations depend on earlier edits; some are now invalid because permissions changed. Design the push/pull protocol, checkpoint transaction, scheduler, backpressure, idempotency, conflict handoff and progress reporting.

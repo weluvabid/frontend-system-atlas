@@ -13,7 +13,25 @@ related:
 featured: true
 ---
 
+import ArchitectureDiagram from '../../../components/article/ArchitectureDiagram.astro';
+
 An enterprise grid is a small application inside a table. Sorting, filtering, selection, editing, keyboard navigation, column configuration and bulk operations all interact. The architecture needs a clear model for which operations happen on the server and which are local projections.
+
+<ArchitectureDiagram
+  title="A large grid is not a large DOM"
+  description="The logical dataset can be large while the rendered window stays bounded."
+  nodes={[
+    { id: 'query', x: 24, y: 54, title: 'Query model', detail: 'Filter, sort, cursor' },
+    { id: 'dataset', x: 264, y: 54, title: 'Server dataset', detail: 'Authoritative records' },
+    { id: 'window', x: 504, y: 54, title: 'Window and cache', detail: 'Bounded row range' },
+    { id: 'grid', x: 744, y: 54, title: 'Rendered grid', detail: 'Visible cells only' },
+  ]}
+  edges={[
+    { from: 'query', to: 'dataset', label: 'query contract' },
+    { from: 'dataset', to: 'window', label: 'page / cursor' },
+    { from: 'window', to: 'grid', label: 'visible projection' },
+  ]}
+/>
 
 ## Separate the dataset from the rendered window
 

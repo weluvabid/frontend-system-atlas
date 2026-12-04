@@ -12,36 +12,52 @@ related: ['frontend-state-ownership', 'client-side-synchronization-engine', 'mes
 featured: false
 ---
 
-A browser application can be open in several tabs, each with its own JavaScript heap and lifecycle. A user may sign out in one tab while another continues showing private data. Multiple tabs may refresh the same cache or attempt the same background task. Cross-tab coordination is a correctness problem, not merely a convenience feature.
+import ArchitectureDiagram from '../../../components/article/ArchitectureDiagram.astro';
 
-## Choose the shared channel
+A browser application can be open in several tabs, each with its own JavaScript heap and lifecycle. One tab may sign out while another still shows private data; several tabs may refresh the same cache or start the same background task. Cross-tab coordination is a correctness problem, not merely a convenience feature.
 
-BroadcastChannel is useful for same-origin messages between tabs and workers. Storage events can signal changes through localStorage but are not a transactional messaging system. SharedWorker can centralise some work where supported. IndexedDB provides shared durable storage with transaction semantics, but it does not automatically coordinate application behaviour.
+<ArchitectureDiagram
+  title="Tabs coordinate through signals and shared durable state"
+  description="Broadcasts notify peers; durable storage remains the source of truth."
+  nodes={[
+    { id: 'tabA', x: 24, y: 54, title: 'Tab A', detail: 'Local state and lifecycle' },
+    { id: 'channel', x: 264, y: 54, title: 'Broadcast channel', detail: 'Invalidation signals' },
+    { id: 'storage', x: 504, y: 54, title: 'Shared durable state', detail: 'IndexedDB / server' },
+    { id: 'tabB', x: 744, y: 54, title: 'Tab B', detail: 'Re-read and reconcile' },
+  ]}
+  edges={[
+    { from: 'tabA', to: 'channel', label: 'publish hint' },
+    { from: 'channel', to: 'tabB', label: 'notify peer' },
+    { from: 'tabB', to: 'storage', label: 'read canonical state' },
+  ]}
+/>
 
-Send small events such as “identity changed”, “resource invalidated” or “logout requested”. Avoid broadcasting entire private datasets when a key or version is sufficient. Receivers should validate messages and treat them as hints to re-read authoritative local or server state.
+## Choose the coordination primitive
 
-## Coordinate expensive work
+BroadcastChannel is useful for same-origin messages between tabs and workers. Storage events can signal changes through `localStorage`, but they are not a transactional messaging system. SharedWorker can centralise work where supported. IndexedDB provides shared durable storage with transaction semantics, but it does not automatically coordinate application behaviour.
 
-If several tabs perform the same refresh or sync job, use a lease or lock with expiry and ownership rather than assuming one tab remains alive. Browser tabs can be suspended or killed. A leader must renew its lease, and followers need a fallback when the leader disappears. Where available, Web Locks can simplify same-origin mutual exclusion, but durable correctness must still be enforced by the server.
+Send small events such as “identity changed”, “resource invalidated” or “sync requested”. Avoid broadcasting entire private datasets when a key or version is sufficient. Receivers should validate messages and treat them as hints to re-read authoritative local or server state.
 
-## Choose a leader only when it buys something
+## Coordinate expensive work only when needed
 
-A single tab can own a polling loop or realtime connection while other tabs receive updates through BroadcastChannel. This can reduce duplicate network work, but leader election adds lease expiry, crash recovery and split-brain behaviour. If duplicate subscriptions are cheap and harmless, independent connections may be simpler and more reliable.
+If several tabs perform the same refresh or sync job, a lease or lock can reduce duplicate work. Use an expiry and owner identity rather than assuming one tab remains alive. Tabs can be suspended or killed. A leader must renew its lease, and followers need a fallback when the leader disappears.
 
-If a leader is used, store a lease with an expiry and use an atomic mechanism such as an IndexedDB transaction or an available browser lock to claim it. A heartbeat alone is not proof that a tab is alive; background tabs can be throttled. Followers must tolerate leader loss and elect a replacement without losing durable work.
+Where available, Web Locks can simplify same-origin mutual exclusion. An IndexedDB transaction can provide a durable lease when the lock API is unavailable. A heartbeat alone is not proof that a tab is alive: background tabs are throttled, and a suspended leader may wake after its lease has expired. Fencing tokens or monotonically increasing lease generations help prevent an old leader from committing work after a new one takes over.
+
+A single tab can own a polling loop or realtime connection while peers receive updates through BroadcastChannel. That can reduce duplicate network work, but leader election adds lease expiry, crash recovery and split-brain behaviour. If duplicate subscriptions are cheap and harmless, independent connections may be simpler.
 
 ## Broadcast invalidations, not authority
 
-BroadcastChannel messages are ephemeral and can be missed by tabs that are suspended or opened later. Send compact events such as “entity X changed” or “refresh cursor Y”; let each tab read the canonical data from shared storage or the server. Do not rely on broadcast payloads as the only record of a mutation.
+BroadcastChannel messages are ephemeral and can be missed by tabs that are suspended or opened later. Send compact events such as “entity X changed” or “refresh cursor Y”; let each tab read canonical data from shared storage or the server. Do not rely on a broadcast payload as the only record of a mutation.
 
-## Coordinate account and lifecycle changes
+A newly opened tab should bootstrap from durable state, not wait for a broadcast that already happened. A tab waking from suspension should reconcile its session, cache revisions and sync cursor before resuming sensitive work.
 
-When one tab logs out or switches tenant, other tabs need to stop using the previous identity. Broadcast a session transition, close identity-scoped connections and clear or partition private caches. The server remains the final authority, but cross-tab coordination reduces the window in which another tab can display stale private data.
+## Coordinate identity and lifecycle changes
 
-## Test browser lifecycle behaviour
+When one tab logs out or switches tenant, other tabs need to stop using the previous identity. Broadcast the transition, close identity-scoped connections and clear or partition private caches. Each tab must also validate the current session with the authoritative server before protected operations; a missed message must not become an access-control bypass.
 
-Exercise tab crash, laptop sleep, browser restart, duplicated tabs and a suspended background tab waking after its lease expired. Browser scheduling is not deterministic. The protocol should converge after missed messages rather than assuming every tab observes every event in order.
+Test tab crash, laptop sleep, browser restart, duplicated tabs and a suspended background tab waking after its lease expired. Browser scheduling is not deterministic. The protocol should converge after missed messages rather than assuming every tab observes every event in order.
 
 ## Interview exercise
 
-A SaaS app is open in four tabs. A user switches organisations in one tab, a background sync is running in another and a third is displaying a private record. Design cross-tab invalidation, identity cleanup, task coordination and recovery when the coordinating tab is suspended.
+A SaaS app is open in four tabs. A user switches organisations in one tab, a background sync is running in another and a third is displaying a private record. Design identity invalidation, task coordination and lease recovery when the coordinating tab is suspended. Explain why broadcasts cannot be the source of truth.

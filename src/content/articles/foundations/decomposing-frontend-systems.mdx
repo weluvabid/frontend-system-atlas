@@ -17,7 +17,31 @@ related:
 featured: true
 ---
 
+import ArchitectureDiagram from '../../../components/article/ArchitectureDiagram.astro';
+
 A frontend system-design prompt usually arrives as a product sentence: build a dashboard, a booking experience, a messaging application. The first useful move is not choosing a framework. It is finding the system hidden inside that sentence.
+
+<ArchitectureDiagram
+  title="From product behaviour to system boundaries"
+  description="Start with the user outcome; draw only boundaries that own rules, data or failure."
+  nodes={[
+    { id: 'journey', x: 24, y: 54, title: 'User journey', detail: 'Intent and outcome' },
+    { id: 'domain', x: 264, y: 54, title: 'Domain capabilities', detail: 'Rules and invariants' },
+    {
+      id: 'frontend',
+      x: 504,
+      y: 54,
+      title: 'Frontend application',
+      detail: 'Interaction and projection',
+    },
+    { id: 'authority', x: 744, y: 54, title: 'Authoritative systems', detail: 'Durable decisions' },
+  ]}
+  edges={[
+    { from: 'journey', to: 'domain', label: 'reveals' },
+    { from: 'domain', to: 'frontend', label: 'contracts' },
+    { from: 'frontend', to: 'authority', label: 'commands / queries' },
+  ]}
+/>
 
 Start by identifying the actors and the outcomes they need. A customer booking a room, an operator changing availability and an administrator reviewing reservations may use the same product, but they do not share the same permissions, workflows or consistency requirements.
 

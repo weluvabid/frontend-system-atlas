@@ -12,7 +12,25 @@ related: ['client-side-synchronization-engine', 'spreadsheet-application', 'mess
 featured: true
 ---
 
+import ArchitectureDiagram from '../../../components/article/ArchitectureDiagram.astro';
+
 A collaborative editor is not solved by broadcasting keystrokes. Multiple users edit a shared document while messages are delayed, duplicated or reordered. The system needs a model for concurrent operations and a way to recover a client that has missed updates.
+
+<ArchitectureDiagram
+  title="Durable document operations and ephemeral presence"
+  description="Document edits are durable; cursor and typing presence are ephemeral."
+  nodes={[
+    { id: 'editor', x: 24, y: 54, title: 'Local editor model', detail: 'Responsive projection' },
+    { id: 'ops', x: 264, y: 54, title: 'Operation protocol', detail: 'Identity and revision' },
+    { id: 'server', x: 504, y: 54, title: 'Server sequencer', detail: 'Validate and persist' },
+    { id: 'peers', x: 744, y: 54, title: 'Other participants', detail: 'Apply ordered changes' },
+  ]}
+  edges={[
+    { from: 'editor', to: 'ops', label: 'local operation' },
+    { from: 'ops', to: 'server', label: 'submit' },
+    { from: 'server', to: 'peers', label: 'accepted revision' },
+  ]}
+/>
 
 ## Choose the collaboration model
 

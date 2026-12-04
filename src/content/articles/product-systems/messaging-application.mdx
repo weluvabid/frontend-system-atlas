@@ -14,6 +14,24 @@ featured: true
 
 A messaging interface is a distributed system with a text box attached. The browser can optimistically display a message, but it cannot know whether the server accepted it until it receives confirmation. A connection can disappear at any point, and events may be delayed, duplicated or delivered out of order.
 
+<ArchitectureDiagram
+  title="A message send is durable before it is realtime"
+  description="Persisted messages define correctness; realtime accelerates connected clients."
+  nodes={[
+    { id: 'composer', x: 24, y: 54, title: 'Composer', detail: 'Optimistic local state' },
+    { id: 'command', x: 264, y: 54, title: 'Send command', detail: 'Stable message identity' },
+    { id: 'store', x: 504, y: 54, title: 'Message authority', detail: 'Persist and order' },
+    { id: 'stream', x: 744, y: 54, title: 'Realtime stream', detail: 'Fan-out and catch-up' },
+  ]}
+  edges={[
+    { from: 'composer', to: 'command', label: 'submit' },
+    { from: 'command', to: 'store', label: 'idempotent write' },
+    { from: 'store', to: 'stream', label: 'committed event' },
+  ]}
+/>
+
+import ArchitectureDiagram from '../../../components/article/ArchitectureDiagram.astro';
+
 ## Give messages durable identity
 
 Generate a client operation ID before sending. Keep the optimistic message under that identity while the request is pending. When the server acknowledges it, reconcile the server message ID and authoritative timestamp without rendering a duplicate. If the acknowledgement is lost, retry with the same idempotency identity or query the send operation rather than creating a second message.

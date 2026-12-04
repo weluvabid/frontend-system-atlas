@@ -17,40 +17,36 @@ related:
 featured: true
 ---
 
-A storefront spans public discovery and consequential operations. Product browsing can tolerate cached data; cart and inventory behaviour need clearer rules. The frontend should not treat a locally calculated total as the final amount due.
+A storefront spans public discovery and consequential operations. Product descriptions and category metadata are relatively cacheable; price, eligibility and availability can change. The frontend should help users build purchase intent without treating its local calculation as the final amount due.
 
 ## Separate catalogue data from purchase intent
 
-Product descriptions, images and category metadata are relatively cacheable. Availability and price may change. A cart is a collection of purchase intent, not an inventory reservation unless the business explicitly says so. The server should recalculate prices, discounts, tax and availability before order creation.
+Catalogue pages can use static generation, CDN caching or client queries depending on how frequently products change. Keep the product display model separate from the cart model: a product card is a read projection, while a cart line represents a buyer's intent to purchase a particular variant and quantity.
 
-An anonymous cart needs a stable identity that can be associated with an account after sign-in. Merging carts is a domain operation: duplicate lines may combine, but quantities, discounts and unavailable items need explicit rules. Do not simply overwrite one cart with another.
+A cart is not an inventory reservation unless the business explicitly says so. The server recalculates price, discounts, tax, shipping and availability before order creation. A line's displayed price is a quote, not a promise. Return a structured explanation when a total changes so the user can see which line or rule changed.
 
-## Make cart mutations idempotent
+## Model the cart as a versioned aggregate
 
-Quantity changes and item removals can race across tabs or devices. Use operation IDs or version checks where duplicate commands would be harmful. The UI should distinguish local pending changes from server-confirmed cart state. If a mutation fails, preserve the user's intent and explain the conflict rather than silently reverting the entire cart.
+A cart has an identity, owner, lines, currency, applied promotions and revision. Mutations should target the cart and carry an expected revision or idempotency key. If two tabs change quantities concurrently, the server needs a deterministic policy: serialise commands, reject stale revisions or merge independent line changes. The browser should not silently replace a newer cart with an older response.
 
-## Treat checkout as a boundary
+The UI should distinguish pending local changes from server-confirmed cart state. If a mutation fails, preserve the user's intent and explain the conflict rather than reverting the entire cart. Retrying a command should not add the same line twice or apply a promotion twice.
 
-The cart page can show an estimate. Checkout must revalidate inventory, price and delivery constraints. A product becoming unavailable should produce a recoverable state with a clear alternative, not a generic failure.
+## Merge anonymous and authenticated carts deliberately
+
+An anonymous cart needs a stable, narrowly scoped identity that can be associated with an account after sign-in. The merge is a domain operation because duplicate variants, quantities, promotions, unavailable items and currency may conflict. Define the rules and return the resulting canonical cart plus any lines that could not be merged.
+
+The merge must be idempotent because the browser can lose the response and retry. The anonymous cart identifier must not grant access to another user's data. On logout, do not leave the previous account's cart visible in a shared browser session; on account switch, load the new owner's cart before rendering it as current.
+
+## Keep inventory and checkout boundaries honest
+
+Adding an item to a cart does not normally reserve stock. If the product does reserve inventory, that reservation needs a server-issued ID and expiry. The UI should distinguish “in cart” from “reserved for you”. Checkout revalidates inventory, price and delivery constraints regardless of what the cart displayed moments earlier.
+
+A product becoming unavailable should produce a recoverable state with a clear alternative. Do not silently substitute a different variant or change quantity to fit stock. The checkout workflow owns payment and order completion; the cart should not duplicate that state machine.
+
+## Coordinate tabs without trusting stale views
+
+Cross-tab updates can use BroadcastChannel or storage events as invalidation hints, but the server cart remains canonical. A tab that wakes after suspension should refresh before making a consequential mutation. Include the cart revision in responses so stale tabs can detect that their view is behind.
 
 ## Interview exercise
 
-Design a storefront with anonymous browsing, account sign-in, saved carts and inventory that changes frequently. Explain cache freshness, cart merging, cross-tab updates, price validation and the boundary between cart and checkout.
-
-## Treat the cart as a versioned aggregate
-
-A cart has an identity, owner, lines, currency, applied promotions and a revision. Mutations should target the cart and carry either an expected revision or an idempotency key. If two tabs change quantities concurrently, the server needs a deterministic policy: serialize commands, reject stale revisions or merge independent line changes. The browser should not silently replace a newer cart with an older response.
-
-A line's displayed price is a quote, not a promise. The server recalculates price, tax, discounts and shipping eligibility when the cart is priced or checkout begins. Return a structured explanation when the total changes so the user can understand which line or rule changed. Avoid a single generic “cart updated” message for a material price increase.
-
-## Merge anonymous and authenticated carts carefully
-
-When an anonymous user signs in, the system may have an anonymous cart and an account cart. Define merge rules for duplicate products, variants, quantities, unavailable items, promotion eligibility and currency. The merge should be an idempotent server operation because the browser may lose the response and retry. Return the resulting canonical cart and any lines that could not be merged.
-
-The anonymous cart identifier should not grant access to another user's data. Scope it narrowly and rotate or replace it when ownership changes. On logout, do not leave the previous account's cart visible in a shared browser session.
-
-## Keep inventory out of the cart unless the business reserves it
-
-Adding an item to a cart does not normally reserve stock. If the product does reserve inventory, that reservation needs an expiry and server authority. The UI should distinguish “in cart” from “reserved for you”. Checkout revalidates inventory and price regardless of what the cart displayed moments earlier.
-
-Cross-tab updates can use storage events or BroadcastChannel as invalidation hints, but the server cart remains canonical. A tab that wakes after suspension should refresh before making a consequential mutation. This prevents a stale tab from overwriting newer cart intent.
+Design a storefront with anonymous browsing, account sign-in, saved carts and inventory that changes frequently. Explain catalogue caching, cart revisions, anonymous-cart merging, cross-tab updates, price validation and the boundary between cart and checkout.

@@ -31,6 +31,10 @@ Prerequisites describe useful prior knowledge and must form a directed acyclic g
 - Use diagrams, code and interactive exercises only when they make the reasoning clearer.
 - Do not force a fixed section template or pad the article to hit a word count.
 
+## Diagrams
+
+Use `src/components/article/ArchitectureDiagram.astro` for small system-flow diagrams embedded in MDX. Keep diagrams focused on ownership boundaries and the direction of important commands or data. The caption should explain the point the reader should notice; it should not repeat every node label. Do not add a diagram when a short paragraph or sequence is clearer, and do not turn the component into a general-purpose drawing language.
+
 ## Interview exercises
 
 Exercises belong inside the relevant MDX article. Use open-ended prompts and changed constraints rather than a separate multiple-choice question bank. A reader should have to construct and defend a design, not recognise a memorised answer.

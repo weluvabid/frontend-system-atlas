@@ -13,62 +13,66 @@ related:
 featured: true
 ---
 
+import ArchitectureDiagram from '../../../components/article/ArchitectureDiagram.astro';
+
 Checkout is a workflow with external side effects. Moving between screens is not the same as completing the underlying operation. The browser can lose its connection after a payment provider succeeds, a tab can refresh during confirmation, and users can submit the same action more than once.
+
+<ArchitectureDiagram
+  title="Checkout crosses an authority boundary"
+  description="The browser coordinates checkout; server systems commit payment and order state."
+  nodes={[
+    {
+      id: 'browser',
+      x: 24,
+      y: 54,
+      title: 'Browser workflow',
+      detail: 'Collect intent and re-enter',
+    },
+    { id: 'order', x: 264, y: 54, title: 'Order service', detail: 'Operation identity' },
+    { id: 'payment', x: 504, y: 54, title: 'Payment provider', detail: 'Authorise / capture' },
+    { id: 'record', x: 744, y: 54, title: 'Order authority', detail: 'Reconcile durable status' },
+  ]}
+  edges={[
+    { from: 'browser', to: 'order', label: 'idempotent command' },
+    { from: 'order', to: 'payment', label: 'payment attempt' },
+    { from: 'payment', to: 'record', label: 'verified outcome' },
+  ]}
+/>
 
 ## Give the workflow a durable identity
 
 Create a server-side checkout or order-draft identifier before consequential steps. The browser stores that identifier and the minimum presentation state needed to resume. On refresh or re-entry, it asks the server for the current workflow state rather than trusting a persisted client-side step number.
 
-Represent transitions explicitly: cart validated, address accepted, payment initiated, payment confirmed, order committed. Each transition has preconditions and a recoverable failure path. The server remains authoritative for committed operations.
+Represent transitions explicitly: cart validated, address accepted, payment initiated, payment confirmed and order committed. Each transition has preconditions and a recoverable outcome. The UI may use states such as `editing`, `submitting`, `action-required`, `processing`, `confirmed`, `failed` and `expired`; these need not mirror the server enum exactly, but they must distinguish a definitive failure from an unknown outcome.
 
-## Handle ambiguous outcomes
+## Treat transitions as commands
 
-A timeout after payment initiation does not prove payment failed. Use an idempotency key for the payment attempt and query its status before offering another attempt. A duplicate click should map to the same logical operation. If payment succeeds but order creation fails, the backend needs a reconciliation or compensating workflow; the frontend should display the actual pending state rather than claim completion.
+A transition should be an explicit command: validate an address, select delivery, create a payment intent, confirm payment or cancel checkout. Give each consequential operation a stable idempotency key. A duplicate click, retry, second tab or replayed request must resolve to the same logical operation rather than create another charge.
+
+Disable duplicate submission while a command is in flight, but do not mistake a disabled button for idempotency. The server must enforce operation identity and return a stable outcome for repeated requests. If the operation is asynchronous, distinguish rejected, accepted, processing and unknown states.
+
+## Handle ambiguous payment outcomes
+
+A timeout after payment initiation does not prove that payment failed. The request may have reached the provider and the response may have been lost. Reuse the same operation identity and query the order or payment status before offering another attempt. A retry with a new key can charge the customer twice.
+
+A provider redirect is a navigation signal, not proof of settlement. The user may return before the backend has processed the provider's webhook. Show a processing state and poll or subscribe to the order status. Provider events must be reconciled idempotently by the backend; query parameters and client callbacks are not authoritative evidence of payment.
+
+## Keep partial completion recoverable
+
+Inventory may be reserved before payment, payment may succeed before order finalisation, or an address may become invalid during the flow. These operations are not one browser transaction. The backend needs explicit expiry, compensation and manual-reconciliation rules for partial completion.
+
+If payment succeeds but inventory cannot be committed, the business needs a recovery path such as refund or alternative fulfilment. The UI should report the actual state and provide a support reference rather than claim success or invite the user to pay again. If a payment attempt fails definitively, allow a new attempt with a new payment-operation identity while retaining the checkout identity.
 
 ## Keep navigation honest
 
-Back navigation may revisit an earlier screen, but it must not reverse a committed payment. Expired sessions, changed prices and unavailable inventory should return the user to a meaningful point with their recoverable information intact. Avoid storing sensitive payment details in local storage or URLs.
+Back navigation may revisit an earlier screen, but it must not reverse a committed payment. Changing a cart after a payment intent exists may require recalculation or cancellation. Expired sessions, changed prices and unavailable inventory should return the user to a meaningful point with recoverable information intact.
 
-## Treat the browser as a workflow client
-
-The client should submit commands and render the server's workflow state. It can guide the user through address and delivery selection, but the server validates each transition against current price, stock, eligibility and payment status. Store a checkout ID, not a complete authoritative copy of the order. On navigation or refresh, fetch the workflow snapshot and reconstruct the correct step from that state.
-
-A useful state model distinguishes `editing`, `submitting`, `action-required`, `processing`, `confirmed`, `failed` and `expired`. These are not necessarily the exact server enum, but the UI must distinguish an operation that has not started from one whose outcome is unknown. Disable duplicate submission while a command is in flight, but do not rely on a disabled button for idempotency; duplicate requests can come from retries, multiple tabs or network replay.
-
-## Handle provider redirects and webhooks
-
-A payment provider redirect is a navigation signal, not proof of settlement. The user may return before the backend has processed the provider's webhook. Show a processing state and poll or subscribe to the order status. The backend should reconcile provider events idempotently. The frontend should not infer payment success from query parameters or a client-side callback alone.
-
-If the payment is authorised but inventory cannot be committed, the backend owns compensation or manual reconciliation. The UI should report the actual state and provide a support reference rather than inventing a successful order.
-
-## The browser coordinates; it does not commit the transaction
-
-Checkout is a distributed workflow. Payment, inventory, tax, fraud checks and order creation may be owned by different services. The browser can guide the user through those steps, but it cannot make them atomic. A client-side `step = 'complete'` is not evidence that an order exists.
-
-Give the checkout a durable server-side identity. The client can keep transient form state locally, but the server should expose the current workflow status and the identifiers needed to resume. On refresh or device change, load that status rather than trusting a persisted client step. Avoid storing payment credentials or sensitive personal data in local storage; use the payment provider's approved tokenisation flow.
-
-## Model transitions and operation identity
-
-A transition should be an explicit command: validate address, select delivery option, create payment intent, confirm payment or cancel checkout. Each command has a stable idempotency key and a server-defined outcome. The response should distinguish rejected, accepted, processing and unknown states where the operation is asynchronous.
-
-The payment provider may confirm a payment while the browser loses its connection. The frontend should query the order or payment status, not submit a second charge. Webhooks and backend reconciliation establish the durable result; the browser can poll or subscribe for updates. A client redirect from a payment provider is a navigation event, not authoritative proof of payment.
-
-## Handle partial completion
-
-Inventory may be reserved before payment, payment may succeed before order finalisation, or an address may become invalid during the flow. The backend needs explicit expiry and compensation rules. The frontend should represent those outcomes without inventing certainty: payment processing, reservation expired, order confirmation pending, or action required are different states.
-
-If payment succeeds but inventory cannot be committed, the product needs a business recovery path such as refund or alternative fulfilment. The UI should explain the resulting state and avoid inviting the user to pay again. If a payment attempt fails definitively, allow a new attempt with a new payment operation while retaining the checkout identity.
-
-## Make re-entry a first-class path
-
-Users close tabs, return from bank authentication, switch devices and revisit old links. A checkout route should be able to reconstruct the workflow from a server-issued checkout ID and authenticated or scoped access. Expired sessions should lead to a safe restart with a summary of what can be retained. Never infer that an old URL grants access to another user's order.
-
-The progress indicator is derived from the workflow state. It should not be the source of truth. Back navigation should be defined per transition: editing a delivery address may be safe, but changing the cart after a payment intent exists may require recalculation or cancellation.
+The progress indicator is derived from the server workflow state; it is not the source of truth. On refresh, device change or provider return, reconstruct the correct step from the checkout ID and current server snapshot. Avoid storing sensitive payment details in local storage or URLs; use the provider's approved tokenisation flow.
 
 ## Test the dangerous edges
 
-Exercise duplicate submit, lost response, provider redirect interruption, browser refresh during processing, expired inventory reservation, changed price, account switch and webhook delay. Use a network proxy or deterministic fake provider to simulate response loss after the server commits. This catches the class of bug that a happy-path component test cannot find.
+Exercise duplicate submission, lost response after commit, provider redirect interruption, browser refresh during processing, expired inventory reservation, changed price, account switch and delayed webhook. A deterministic fake provider should be able to commit an operation and then drop its response. That catches failures a happy-path component test will miss.
 
 ## Interview exercise
 
-A user submits payment, closes the tab, then returns. The payment provider has authorised the payment but the order confirmation event is delayed. Design the resume flow, idempotency strategy, status polling or subscription, and user-facing states.
+A user submits payment, closes the tab, then returns. The payment provider has authorised the payment but the order confirmation event is delayed. Design the resume flow, idempotency strategy, status polling or subscription, and user-facing states. Explain what prevents a second charge and who owns recovery if inventory can no longer be committed.

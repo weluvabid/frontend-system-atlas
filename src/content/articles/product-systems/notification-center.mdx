@@ -13,40 +13,62 @@ related:
 featured: true
 ---
 
-Notifications are not just toast messages. A product usually has several delivery surfaces: transient in-app alerts, a persistent inbox, badges, email or push. Each surface has different durability and interruption rules.
+import ArchitectureDiagram from '../../../components/article/ArchitectureDiagram.astro';
 
-## Separate the event from its presentation
+<ArchitectureDiagram
+  title="One notification record, several delivery surfaces"
+  description="Inbox state is durable even when push, email or toast delivery fails."
+  nodes={[
+    { id: 'event', x: 24, y: 54, title: 'Domain event', detail: 'Something happened' },
+    {
+      id: 'record',
+      x: 264,
+      y: 54,
+      title: 'Notification record',
+      detail: 'Stable identity and read state',
+    },
+    { id: 'policy', x: 504, y: 54, title: 'Delivery policy', detail: 'Preferences and grouping' },
+    {
+      id: 'surfaces',
+      x: 744,
+      y: 54,
+      title: 'Delivery surfaces',
+      detail: 'Inbox, push, email, toast',
+    },
+  ]}
+  edges={[
+    { from: 'event', to: 'record', label: 'create / deduplicate' },
+    { from: 'record', to: 'policy', label: 'eligible record' },
+    { from: 'policy', to: 'surfaces', label: 'independent attempts' },
+  ]}
+/>
 
-A domain event such as “someone mentioned you” can produce a notification record, which is then rendered in an inbox and optionally delivered through other channels. The browser should not invent notification truth from transient socket events. It should reconcile incoming events with a durable notification feed.
+Notifications are not just toast messages. A product may have transient in-app alerts, a persistent inbox, badges, email and push. Each surface has different durability and interruption rules. The notification record is the durable user-facing item; a toast or push is one delivery attempt.
 
-Define identity and deduplication rules. A repeated delivery of the same notification must not create multiple inbox entries. Grouping can combine related events, but the underlying records should remain addressable if users need to navigate to each source.
+## Separate event creation from delivery
 
-## Model unread state as a cursor
+A domain event such as “someone mentioned you” can produce a notification record, which is then rendered in an inbox and optionally delivered through other channels. The event producer should not need to know whether the user sees a toast, inbox row, email or push. The notification service applies preferences, grouping, access rules and channel policy.
 
-A single unread count is easy to display but can be ambiguous when notifications arrive while the user is reading. A per-user read cursor or explicit read markers provide clearer semantics. Marking a notification read should be idempotent. Bulk “mark all read” should define whether it applies to everything currently visible or also to events arriving during the operation.
+Give the notification a stable identity and deduplication key. Repeated event delivery must not create multiple inbox entries. Keep channel delivery status separate from the durable notification record: the inbox may be available while push permission is denied or an email provider is delayed.
 
-## Respect preferences and interruption budgets
+## Define read state precisely
 
-A notification center needs preference controls, quiet periods and sensible grouping. Toasts should be reserved for events that deserve immediate attention. Do not announce every incoming event through an assertive live region; that can make an application unusable with assistive technology.
+A single unread count is easy to display but ambiguous when notifications arrive while the user is reading. Choose between explicit per-item read markers and a per-user read cursor. A cursor is compact for a chronological stream, but it does not naturally represent an item marked read out of order. Explicit markers are more flexible but create more state.
 
-## Separate notification creation from presentation
+“Mark all read” needs a boundary. Does it apply to everything currently visible, or also to notifications arriving while the request is in flight? Capture a server-side cutoff or cursor so the operation has deterministic meaning. Make read mutations idempotent.
 
-A notification is a user-facing projection of an event. The event producer should not need to know whether the user sees a toast, inbox row, email or push alert. The backend applies preferences, grouping, delivery policy and access rules; the frontend presents the resulting inbox and transient feedback.
-
-Define identity and lifecycle explicitly: created, unread, read, archived, dismissed or expired. Some notifications are durable records; a toast is a transient presentation of one. Do not use the presence of a toast as the source of truth for unread count. Read state may be per user and may be updated on multiple devices.
-
-## Keep unread counts coherent
-
-An unread count can be exact, approximate or capped (for example, `99+`). Decide which contract the product needs. If a user marks one notification read while another tab receives a new notification, blindly decrementing a cached count can produce drift. Prefer server-confirmed state or a versioned delta protocol that can detect missed updates. Reconcile on focus or reconnect.
+An unread count can be exact, approximate or capped (for example, `99+`). If one tab marks an item read while another receives a new notification, blindly decrementing a cached count can drift. Prefer server-confirmed state or a versioned delta protocol that detects missed updates, and reconcile on focus or reconnect.
 
 ## Group without hiding important events
 
-Grouping repeated events reduces noise, but it changes what a row represents. A group needs a stable key, a count, a latest event and a clear read-state rule. If one member of a group is read, decide whether the whole group becomes read or whether individual items remain independently addressable. Critical security or billing events may need to bypass ordinary grouping and preference suppression.
+Grouping repeated events reduces noise, but a group needs a stable key, count, latest event and clear read-state rule. Decide whether reading one member marks the whole group read or whether individual events remain addressable. Security, billing and other high-consequence events may need to bypass ordinary grouping or preference suppression.
 
-## Delivery channels fail independently
+## Treat channels as independent failures
 
-The inbox may be available while push permission is denied or an email provider is delayed. Keep channel delivery status separate from the durable notification record. The browser should handle permission prompts as a user choice, not repeatedly ask after denial. When a push arrives, use it to refresh the inbox; do not assume its payload is the complete canonical notification.
+The browser should handle push permission as a user choice and should not repeatedly prompt after denial. A push payload is a signal to refresh the inbox, not necessarily the complete canonical notification. Email, push and in-app delivery can fail independently; retry policy and delivery receipts belong to the channel adapter, not the inbox's read-state model.
+
+Do not announce every incoming event through an assertive live region. Reserve immediate announcements for events that deserve interruption, and provide a predictable way to review the persistent inbox. A toast should not be the source of truth for unread state.
 
 ## Interview exercise
 
-Design notifications for a collaboration product. Events arrive on several devices, the user can mark items read in one tab, and another tab remains open. Explain event identity, read-cursor semantics, cross-tab updates, deduplication and what happens when a notification's target resource is no longer accessible.
+Design notifications for a collaboration product. Events arrive on several devices, the user can mark items read in one tab, and another tab remains open. Explain event identity, read-cursor semantics, the “mark all read” boundary, cross-tab reconciliation, channel failures and what happens when a notification's target resource is no longer accessible.

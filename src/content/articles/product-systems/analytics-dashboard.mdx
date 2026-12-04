@@ -19,6 +19,24 @@ featured: true
 
 An analytics dashboard is a query product with a visual interface. Its architecture depends on the shape of the data, the cost of aggregation and how users combine filters—not on the charting library.
 
+<ArchitectureDiagram
+  title="A dashboard coordinates queries, not widgets"
+  description="Shared filters define query identity; widgets can load independently."
+  nodes={[
+    { id: 'filters', x: 24, y: 54, title: 'Canonical filters', detail: 'One shared meaning' },
+    { id: 'query', x: 264, y: 54, title: 'Query coordinator', detail: 'Identity and scheduling' },
+    { id: 'widgets', x: 504, y: 54, title: 'Widget projections', detail: 'Independent loading' },
+    { id: 'export', x: 744, y: 54, title: 'Export job', detail: 'Separate bounded workload' },
+  ]}
+  edges={[
+    { from: 'filters', to: 'query', label: 'filter state' },
+    { from: 'query', to: 'widgets', label: 'queries' },
+    { from: 'query', to: 'export', label: 'snapshot request' },
+  ]}
+/>
+
+import ArchitectureDiagram from '../../../components/article/ArchitectureDiagram.astro';
+
 ## Model the query before the widgets
 
 A dashboard may contain many visualisations, but they often share a time range, tenant, segment and filter set. Represent that shared query context explicitly. Each widget then adds its own dimensions and metric selection. Avoid allowing every chart to construct slightly different interpretations of the same filter state.

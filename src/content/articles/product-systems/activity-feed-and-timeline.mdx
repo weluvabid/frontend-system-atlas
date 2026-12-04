@@ -12,42 +12,56 @@ related: ['messaging-application', 'notification-center', 'data-fetching-and-cac
 featured: true
 ---
 
-A feed combines retrieval, ordering and interaction. The difficulty is not drawing cards; it is keeping a changing sequence useful while new events arrive, old events are paginated and users interact with individual items.
+import ArchitectureDiagram from '../../../components/article/ArchitectureDiagram.astro';
 
-## Define the feed contract
+<ArchitectureDiagram
+  title="A feed is a projection over durable events"
+  description="The server owns the cursor; realtime events only signal that the feed changed."
+  nodes={[
+    { id: 'events', x: 24, y: 54, title: 'Domain events', detail: 'Typed source facts' },
+    {
+      id: 'projection',
+      x: 264,
+      y: 54,
+      title: 'Feed projection',
+      detail: 'Visibility and ordering',
+    },
+    { id: 'cursor', x: 504, y: 54, title: 'Cursor API', detail: 'Stable page boundary' },
+    { id: 'reader', x: 744, y: 54, title: 'Reader state', detail: 'Scroll and new items' },
+  ]}
+  edges={[
+    { from: 'events', to: 'projection', label: 'project' },
+    { from: 'projection', to: 'cursor', label: 'ordered feed' },
+    { from: 'cursor', to: 'reader', label: 'pages / catch-up' },
+  ]}
+/>
 
-Clarify whether the feed is chronological, ranked or grouped. Decide whether items can disappear, be edited or change rank after publication. These choices determine pagination semantics. Offset pagination is simple but can duplicate or skip items when records are inserted before the current offset. Cursor pagination based on a stable ordering key is usually safer for a changing feed.
+A feed combines retrieval, ordering and interaction. The difficulty is keeping a changing sequence useful while new events arrive, older events are paginated and users interact with individual items. Treat the feed as a read model over domain events, not as the event log itself.
 
-A cursor should encode enough ordering information to continue from a stable position, such as timestamp plus unique ID. The server should own ranking and filtering when they depend on broad or private data. The client can merge pages, deduplicate by item identity and preserve a stable visual position.
+## Define the feed projection
 
-## Separate incoming events from the current reading position
+Clarify whether the feed is chronological, ranked or grouped. Decide whether items can disappear, be edited or change rank after publication. Each item should have a stable ID and a presentation contract: actor, action, target, timestamp, grouping key and visibility scope. Do not expose internal event payloads or store arbitrary HTML sentences as display text; derive presentation from typed event data.
 
-If new items arrive while the user is reading, inserting them at the top can move content under the user's pointer. Keep an incoming count or “new activity” affordance and let the user choose when to incorporate the new items. When the user is already at the top, automatic insertion may be appropriate.
+Edits and deletions need product rules. If a task is renamed, should an old activity item show the historical title or the current title? If a user loses access to a project, should old events disappear? These choices affect privacy, cache invalidation and whether the feed stores a historical snapshot or resolves current resource details.
 
-Optimistic likes or acknowledgements should be associated with the item and operation. A failure should roll back only the relevant optimistic change, not replace a newer server result.
+## Use stable pagination
 
-## Bound memory and work
+Offset pagination can duplicate or skip items when new records are inserted before the current offset. Cursor pagination based on a stable ordering key is usually safer. A cursor should include the ordering value and a unique tie-breaker, such as timestamp plus event ID. If the feed merges several sources, decide whether ordering is globally consistent or best-effort; client timestamps from independent streams can produce surprising order.
 
-Infinite scroll needs a retention strategy. Virtualisation reduces DOM work but does not automatically bound the in-memory item collection. Decide whether older pages remain in memory, are evicted, or can be reloaded. Preserve scroll anchoring when items are inserted or removed.
+The server should own ranking and filtering when they depend on broad or private data. The client can merge pages, deduplicate by stable item identity and preserve a stable visual position. Grouping repeated events requires a deterministic key and a rule for how a group changes as new members arrive.
 
-## Define the event contract
+## Keep new activity from moving the reader
 
-An activity item is usually a projection of a domain event, not the event record itself. The event may contain internal fields that should never be exposed to the feed. Define a presentation contract with actor, action, target, timestamp, grouping key, visibility scope and a stable event ID. Keep the underlying event immutable where possible; generate display text from typed event data rather than storing arbitrary HTML sentences.
+If new items arrive while the user is reading, inserting them at the top can move content under the user's pointer. Keep an incoming count or “new activity” affordance and let the user choose when to incorporate the items. Automatic insertion is reasonable when the reader is already at the top.
 
-Feeds need a policy for edits and deletions. If a task is renamed, should an old activity item show the historical title or the current title? If a user loses access to a project, should old events disappear? These are product and privacy rules that affect the feed projection and cache invalidation.
+When an item is removed because access changed, preserve a sensible focus and scroll position. Optimistic reactions should be associated with the item and operation. A failure should roll back only that operation, not replace a newer server result.
 
-## Pagination and grouping
+## Bound memory and recover realtime updates
 
-Use a stable cursor based on the feed's ordering, with a unique tie-breaker. New events can arrive while the user is paging backwards, so offset pagination can duplicate or skip items. Group related events only when the grouping rule is deterministic and the group can be updated without reshuffling the whole list. A group that changes as new events arrive should have a stable identity.
+Infinite scroll needs a retention strategy. Virtualisation reduces DOM work but does not bound the in-memory item collection. Decide whether older pages remain in memory, are evicted or can be reloaded. Preserve scroll anchoring when items are inserted or removed.
 
-If the feed mixes several sources, define whether ordering is globally consistent or best-effort. Merging independent event streams by client timestamps can produce surprising order. The server may need to assign a feed sequence or return a cursor that captures the merged position.
-
-## Realtime should not move the reader
-
-When the user is at the top of a live feed, new items can be inserted naturally. When the user has scrolled down, preserve the reading position and show a new-activity indicator. Do not prepend content in a way that shifts the item being read. If an item is removed due to permission changes, preserve a sensible focus and scroll position.
-
-A reconnect should fetch events after the last known cursor. Push messages are hints to refresh or append; the durable feed endpoint remains the recovery path. Deduplicate by stable event ID because push delivery can repeat.
+A reconnect should fetch events after the last known cursor. Push messages are hints to refresh or append; the durable feed endpoint is the recovery path. Deduplicate by stable event ID because delivery can repeat. If the server compacts history or the cursor expires, return a fresh page with a clear reset boundary rather than pretending the client can continue from an invalid position.
 
 ## Interview exercise
 
-Design an activity feed for a team workspace. Events arrive continuously, users can react and filter by actor, and the feed supports deep links. Explain cursor design, deduplication, new-item behaviour, scroll preservation and cache invalidation.
+Design an activity feed for a team workspace. Events arrive continuously, users can react and filter by actor, and the feed supports deep links. Explain the event projection, cursor design, deduplication, new-item behaviour, scroll preservation and how permission changes affect old entries.

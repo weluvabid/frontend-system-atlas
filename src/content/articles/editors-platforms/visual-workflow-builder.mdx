@@ -15,6 +15,24 @@ featured: true
 
 A visual workflow builder lets users manipulate a graph through a spatial interface. The graph is the domain model; the canvas is one projection of it. Mixing the two creates fragile designs where moving a node accidentally changes workflow semantics.
 
+<ArchitectureDiagram
+  title="The canvas is a projection of a versioned graph"
+  description="The graph is authoritative; the canvas is its editable projection."
+  nodes={[
+    { id: 'canvas', x: 24, y: 54, title: 'Canvas interaction', detail: 'Selection and gestures' },
+    { id: 'graph', x: 264, y: 54, title: 'Graph model', detail: 'Nodes and typed edges' },
+    { id: 'validate', x: 504, y: 54, title: 'Validation', detail: 'Rules and graph version' },
+    { id: 'run', x: 744, y: 54, title: 'Execution engine', detail: 'Versioned run state' },
+  ]}
+  edges={[
+    { from: 'canvas', to: 'graph', label: 'edit command' },
+    { from: 'graph', to: 'validate', label: 'draft revision' },
+    { from: 'validate', to: 'run', label: 'valid version' },
+  ]}
+/>
+
+import ArchitectureDiagram from '../../../components/article/ArchitectureDiagram.astro';
+
 ## Keep the graph independent of the canvas
 
 Represent nodes and edges with stable IDs, typed ports and explicit configuration. Validate that edges connect compatible ports and that required inputs are satisfied. Decide whether cycles are allowed; if they are, define their execution semantics. The canvas stores viewport, selection, drag position and temporary connection state, while the workflow model stores the actual graph.

@@ -12,7 +12,25 @@ related: ['frontend-state-ownership', 'search-and-autocomplete', 'analytics-dash
 featured: true
 ---
 
+import ArchitectureDiagram from '../../../components/article/ArchitectureDiagram.astro';
+
 A data-fetching architecture is a consistency model exposed through a user interface. The fetch call is the easy part. The hard part is deciding when two requests mean the same thing, which result is fresh, what a mutation invalidates and how concurrent work is reconciled.
+
+<ArchitectureDiagram
+  title="Query ownership and cache flow"
+  description="Components observe shared query state; the server remains the authority."
+  nodes={[
+    { id: 'view', x: 24, y: 54, title: 'View subscribers', detail: 'Observe query state' },
+    { id: 'identity', x: 264, y: 54, title: 'Query identity', detail: 'All response inputs' },
+    { id: 'cache', x: 504, y: 54, title: 'Client cache', detail: 'Deduplicate and reconcile' },
+    { id: 'server', x: 744, y: 54, title: 'Server authority', detail: 'Validate and persist' },
+  ]}
+  edges={[
+    { from: 'view', to: 'identity', label: 'subscribes' },
+    { from: 'identity', to: 'cache', label: 'key' },
+    { from: 'cache', to: 'server', label: 'request' },
+  ]}
+/>
 
 ## Give every request a stable identity
 

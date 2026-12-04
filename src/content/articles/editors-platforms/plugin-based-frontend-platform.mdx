@@ -17,40 +17,34 @@ related:
 featured: true
 ---
 
-A plugin architecture is useful when a product needs capabilities that the core team cannot or should not implement directly. It also creates a compatibility and security boundary. A plugin API that exposes arbitrary internal objects will become impossible to evolve safely.
+A plugin architecture is useful when a product needs capabilities that the core team cannot or should not implement directly. It creates a compatibility boundary and, depending on the trust model, a security boundary. An API that exposes arbitrary internal objects will become impossible to evolve safely.
 
-## Define capabilities, not implementation access
+## Define extension points as contracts
 
-Expose narrow contracts: register a route, contribute a navigation item, render a panel for a known context or respond to a documented event. Keep host-owned data behind explicit APIs. Version contracts and define what happens when a plugin requests an unsupported capability.
+Expose narrow capabilities: register a route, contribute a navigation item, render a panel for a known context, add a command or provide a documented data adapter. Keep host-owned data behind explicit APIs. A plugin manifest should declare identity, version, entry points and requested capabilities; validate it before activation.
 
-A plugin running in the same JavaScript realm is not a security sandbox. It can often access the page's globals and DOM. Untrusted extensions need stronger isolation, such as a sandboxed iframe with a message protocol and carefully scoped capabilities. Cross-origin isolation and content security policy should be part of the design.
+Separate discovery from loading. The host may know a plugin exists without downloading its code on every route. Lazy activation reduces startup cost, but the host needs a loading state, timeout and failure path for each extension point.
 
-## Treat lifecycle as a contract
+## Choose an isolation level that matches trust
 
-Define installation, activation, deactivation, upgrade and failure behaviour. A plugin should clean up subscriptions, event listeners and resources when unloaded. The host needs timeouts and error isolation so a broken extension does not take down the entire shell.
+A plugin running in the same JavaScript realm shares the host's privileges and can interfere with globals, DOM and application state. Module boundaries improve organisation but are not a security sandbox. For untrusted or independently governed code, use a stronger boundary such as a sandboxed iframe with a narrow message protocol and carefully scoped capabilities.
 
-## Compatibility is a product decision
+Isolation has costs: serialisation, focus management, styling, accessibility, debugging and performance become harder. Choose the boundary based on who supplies the code, what data it can access and how much damage a faulty plugin can cause. Content Security Policy and origin separation help, but the backend must still authorise every data operation.
 
-Publish a supported API surface, semantic versioning policy, deprecation windows and compatibility tests. Avoid exposing internal component state or styling details. Measure adoption and failure rates rather than the number of available extensions.
+## Treat lifecycle and failure as part of the API
 
-## Define the extension contract
+Define installation, activation, deactivation, upgrade and removal. Plugins must clean up subscriptions, event listeners and resources when unloaded. Lifecycle hooks need timeouts and cancellation semantics; a plugin that hangs during startup must not block the entire shell.
 
-A plugin needs a manifest, identity, version, declared capabilities, lifecycle hooks and a communication contract. The host decides which extension points exist and what data can cross them. Avoid exposing arbitrary internal objects; once plugins depend on implementation details, the host cannot evolve safely.
-
-A manifest can declare routes, navigation contributions, panels, commands or data adapters. Validate it before activation and reject unsupported versions or capabilities. Plugin discovery and activation should be separate: the host may know a plugin exists without loading its code on every route.
-
-## Isolation is a spectrum
-
-A plugin running in the same JavaScript realm shares the host's privileges and can interfere with global state. Module boundaries improve organisation but are not a security sandbox. For untrusted or independently governed code, use a stronger boundary such as an iframe with a restrictive sandbox and a narrow message protocol. That introduces serialization, focus, styling and performance costs, so choose based on the trust model.
+The host should isolate rendering and execution failures where possible, expose useful diagnostics and provide a way to disable an extension that repeatedly fails. Do not swallow errors silently: record plugin identity, version, lifecycle phase and correlation ID without leaking user data into logs.
 
 ## Version the host-plugin protocol
 
-Messages should carry a protocol version, request ID and typed payload. Validate incoming messages and handle unknown message types. Plugin failures should be isolated so one extension cannot crash the whole shell. Define timeout and cancellation behaviour for lifecycle hooks, and provide a way to disable a plugin that repeatedly fails.
+Publish a supported API surface, semantic versioning policy, deprecation windows and compatibility tests. Messages should carry a protocol version, request ID and typed payload. Validate incoming messages, reject unknown capabilities and define how unsupported versions fail. Avoid exposing internal component state or styling details; once plugins depend on implementation details, the host cannot evolve safely.
 
 ## Make permissions explicit
 
-A plugin should request capabilities rather than assume access to everything the host can do. The host grants only the capabilities allowed for the current user and tenant. The backend must still enforce access when the plugin calls an API; hiding a capability in the client is not authorisation.
+A plugin requests capabilities rather than assuming access to everything the host can do. The host grants only capabilities allowed for the current user and tenant, and can revoke them when context changes. A client-side capability check improves the interface but is not authorisation: the backend still validates the plugin's API calls against the user and resource.
 
 ## Interview exercise
 
-Design an enterprise application where third-party teams can add panels and workflow actions. Explain the plugin API, trust model, runtime isolation, version compatibility, resource cleanup and what the host does when a plugin fails during startup.
+Design an enterprise application where third-party teams can add panels and workflow actions. Explain the extension contract, trust model, runtime isolation, lazy activation, protocol compatibility, resource cleanup and what the host does when a plugin fails during startup.

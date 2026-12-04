@@ -1,0 +1,297 @@
+---
+interface DiagramNode {
+  id: string;
+  x: number;
+  y: number;
+  title: string;
+  detail?: string;
+}
+
+interface DiagramEdge {
+  from: string;
+  to: string;
+  label?: string;
+  dashed?: boolean;
+}
+
+interface Props {
+  title: string;
+  description?: string;
+  width?: number;
+  height?: number;
+  nodes: DiagramNode[];
+  edges: DiagramEdge[];
+}
+
+const { title, description, width = 960, height = 200, nodes, edges } = Astro.props;
+const nodeWidth = 204;
+const nodeHeight = 88;
+const nodeById = new Map(nodes.map((node) => [node.id, node]));
+
+function edgeGeometry(edge: DiagramEdge) {
+  const source = nodeById.get(edge.from);
+  const target = nodeById.get(edge.to);
+  if (!source || !target) return null;
+
+  const sx = source.x + nodeWidth / 2;
+  const sy = source.y + nodeHeight / 2;
+  const tx = target.x + nodeWidth / 2;
+  const ty = target.y + nodeHeight / 2;
+  const dx = tx - sx;
+  const dy = ty - sy;
+
+  if (dx === 0 && dy === 0) return null;
+
+  const scale = Math.min(
+    nodeWidth / 2 / Math.max(Math.abs(dx), 0.001),
+    nodeHeight / 2 / Math.max(Math.abs(dy), 0.001),
+  );
+  const startX = sx + dx * scale;
+  const startY = sy + dy * scale;
+  const endX = tx - dx * scale;
+  const endY = ty - dy * scale;
+  const segmentLength = Math.hypot(endX - startX, endY - startY);
+  const labelWidth = edge.label ? edge.label.length * 7 + 20 : 0;
+
+  return {
+    path: `M ${startX} ${startY} L ${endX} ${endY}`,
+    labelX: (startX + endX) / 2,
+    labelY: (startY + endY) / 2,
+    // Only place prose on a connector when the actual gap can hold it.
+    // Otherwise use a numbered marker and move the explanation below the diagram.
+    inlineLabel: Boolean(edge.label && labelWidth <= segmentLength - 12),
+  };
+}
+
+const diagramId = `diagram-${title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+let nextLabelNumber = 0;
+const annotatedEdges = edges.map((edge) => ({
+  edge,
+  number: edge.label ? ++nextLabelNumber : null,
+  geometry: edgeGeometry(edge),
+}));
+const legendEdges = annotatedEdges.filter(
+  ({ edge, geometry }) => edge.label && geometry && !geometry.inlineLabel,
+);
+---
+
+<figure class="architecture-diagram">
+  <svg
+    viewBox={`0 0 ${width} ${height}`}
+    role="img"
+    aria-labelledby={`${diagramId}-title`}
+    xmlns="http://www.w3.org/2000/svg"
+  >
+    <title id={`${diagramId}-title`}>{title}</title>
+    <defs>
+      <marker
+        id={`${diagramId}-arrow`}
+        markerWidth="8"
+        markerHeight="8"
+        refX="6"
+        refY="3"
+        orient="auto"
+        markerUnits="strokeWidth"
+      >
+        <path d="M0,0 L0,6 L7,3 z" fill="currentColor"></path>
+      </marker>
+    </defs>
+    <g class="diagram-edges" fill="none" stroke="currentColor" stroke-width="1.6">
+      {
+        annotatedEdges.map(({ edge, number, geometry }) => {
+          if (!geometry) return null;
+          return (
+            <g>
+              <path
+                d={geometry.path}
+                marker-end={`url(#${diagramId}-arrow)`}
+                stroke-dasharray={edge.dashed ? '5 5' : undefined}
+              />
+              {edge.label && geometry.inlineLabel && (
+                <g
+                  class="diagram-edge-inline-label"
+                  transform={`translate(${geometry.labelX} ${geometry.labelY - 14})`}
+                >
+                  <rect
+                    x={-(edge.label.length * 3.5 + 10)}
+                    y="-10"
+                    width={edge.label.length * 7 + 20}
+                    height="20"
+                    rx="6"
+                  />
+                  <text y="4" text-anchor="middle">
+                    {edge.label}
+                  </text>
+                </g>
+              )}
+              {edge.label && !geometry.inlineLabel && (
+                <g class="diagram-edge-number-group">
+                  <path
+                    class="diagram-edge-number-guide"
+                    d={`M ${geometry.labelX} ${geometry.labelY + 3} V ${geometry.labelY + 10}`}
+                  />
+                  <g
+                    class="diagram-edge-number"
+                    transform={`translate(${geometry.labelX} ${geometry.labelY + 22})`}
+                  >
+                    <circle r="11" />
+                    <text y="4" text-anchor="middle">
+                      {number}
+                    </text>
+                  </g>
+                </g>
+              )}
+            </g>
+          );
+        })
+      }
+    </g>
+    <g class="diagram-nodes">
+      {
+        nodes.map((node) => (
+          <g transform={`translate(${node.x} ${node.y})`}>
+            <rect width={nodeWidth} height={nodeHeight} rx="12" />
+            <text x={nodeWidth / 2} y="34" text-anchor="middle" class="diagram-node-title">
+              {node.title}
+            </text>
+            {node.detail && (
+              <text x={nodeWidth / 2} y="57" text-anchor="middle" class="diagram-node-detail">
+                {node.detail}
+              </text>
+            )}
+          </g>
+        ))
+      }
+    </g>
+  </svg>
+  {
+    legendEdges.length > 0 && (
+      <ol class="diagram-edge-legend" aria-label="Connector descriptions">
+        {legendEdges.map(({ edge, number }) => (
+          <li>
+            <span class="diagram-edge-legend-number" aria-hidden="true">
+              {number}
+            </span>
+            <span>{edge.label}</span>
+          </li>
+        ))}
+      </ol>
+    )
+  }
+  {description && <figcaption>{description}</figcaption>}
+</figure>
+
+<style>
+  .architecture-diagram {
+    margin: 2rem 0 2.25rem;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: 0.875rem;
+    background: var(--background);
+    color: var(--muted-foreground);
+  }
+
+  svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    padding: 1rem;
+  }
+
+  .diagram-edges {
+    color: var(--muted-foreground);
+  }
+
+  .diagram-edge-inline-label rect {
+    fill: var(--background);
+    stroke: var(--border);
+    stroke-width: 1;
+  }
+
+  .diagram-edge-number-guide {
+    fill: none;
+    stroke: var(--border);
+    stroke-width: 1.2;
+  }
+
+  .diagram-edge-number circle {
+    fill: var(--muted);
+    stroke: var(--foreground);
+    stroke-opacity: 0.45;
+    stroke-width: 1.4;
+  }
+
+  .diagram-edge-inline-label text,
+  .diagram-edge-number text {
+    fill: var(--foreground);
+    stroke: none;
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  .diagram-edge-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+    margin: 0;
+    padding: 0 1rem 1rem;
+    list-style: none;
+  }
+
+  .diagram-edge-legend li {
+    display: inline-flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    min-width: min(100%, 12rem);
+    font-size: 0.8125rem;
+    line-height: 1.5;
+  }
+
+  .diagram-edge-legend-number {
+    display: inline-grid;
+    flex: 0 0 1.25rem;
+    width: 1.25rem;
+    height: 1.25rem;
+    place-items: center;
+    border: 1px solid color-mix(in srgb, var(--foreground) 45%, var(--border));
+    border-radius: 999px;
+    background: var(--muted);
+    color: var(--foreground);
+    font-size: 0.6875rem;
+    font-weight: 600;
+  }
+
+  .diagram-nodes rect {
+    fill: var(--muted);
+    stroke: var(--border);
+    stroke-width: 1.25;
+  }
+
+  .diagram-node-title {
+    fill: var(--foreground);
+    font-size: 15px;
+    font-weight: 600;
+  }
+
+  .diagram-node-detail {
+    fill: var(--muted-foreground);
+    font-size: 12px;
+  }
+
+  figcaption {
+    padding: 0 1rem 1rem;
+    color: var(--muted-foreground);
+    font-size: 0.8125rem;
+    line-height: 1.5;
+  }
+
+  @media (max-width: 560px) {
+    svg {
+      min-width: 620px;
+    }
+
+    .architecture-diagram {
+      overflow-x: auto;
+    }
+  }
+</style>

@@ -19,6 +19,30 @@ featured: true
 
 File management combines large binary transfer with ordinary application data. The file itself, its metadata, its upload session and its permissions have different lifecycles. Treating them as one POST request makes recovery and scaling difficult.
 
+<ArchitectureDiagram
+  title="Upload transfer and file metadata have separate lifecycles"
+  description="Transfer bytes first; verify and publish the durable file record separately."
+  nodes={[
+    {
+      id: 'selection',
+      x: 24,
+      y: 54,
+      title: 'File selection',
+      detail: 'Validate and create intent',
+    },
+    { id: 'transfer', x: 264, y: 54, title: 'Transfer session', detail: 'Chunks and checkpoints' },
+    { id: 'storage', x: 504, y: 54, title: 'Object storage', detail: 'Durable bytes' },
+    { id: 'metadata', x: 744, y: 54, title: 'File record', detail: 'Verify and publish' },
+  ]}
+  edges={[
+    { from: 'selection', to: 'transfer', label: 'create upload' },
+    { from: 'transfer', to: 'storage', label: 'bounded parts' },
+    { from: 'storage', to: 'metadata', label: 'finalise' },
+  ]}
+/>
+
+import ArchitectureDiagram from '../../../components/article/ArchitectureDiagram.astro';
+
 ## Split transfer from metadata
 
 A common design creates an upload session through the application API, transfers bytes directly to object storage using scoped upload URLs, then asks the backend to finalise and validate the object. The browser receives an upload ID and tracks parts, offsets or chunk identifiers. The server remains authoritative for completion and visibility.

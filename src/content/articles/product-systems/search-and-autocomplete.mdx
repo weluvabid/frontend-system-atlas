@@ -13,75 +13,60 @@ related:
 featured: true
 ---
 
+import ArchitectureDiagram from '../../../components/article/ArchitectureDiagram.astro';
+
 Search is a pipeline, not an input with a dropdown. The system turns partial intent into candidate results, ranks them, presents them without losing keyboard control and keeps the visible result set aligned with the latest query.
 
-## Decide where retrieval happens
+<ArchitectureDiagram
+  title="Search request pipeline"
+  description="A response can render only while its complete request identity is current."
+  nodes={[
+    { id: 'input', x: 24, y: 54, title: 'Input state', detail: 'Immediate user feedback' },
+    { id: 'request', x: 264, y: 54, title: 'Request identity', detail: 'Query, scope and filters' },
+    {
+      id: 'retrieval',
+      x: 504,
+      y: 54,
+      title: 'Retrieval and ranking',
+      detail: 'Bounded candidate set',
+    },
+    { id: 'results', x: 744, y: 54, title: 'Result projection', detail: 'Current generation only' },
+  ]}
+  edges={[
+    { from: 'input', to: 'request', label: 'debounce / commit' },
+    { from: 'request', to: 'retrieval', label: 'query' },
+    { from: 'retrieval', to: 'results', label: 'ranked results' },
+  ]}
+/>
 
-A small, mostly static corpus can be indexed at build time and searched in the browser. This avoids a runtime service and can work offline, but index download, memory use and CPU cost are paid by the device. A large or frequently changing corpus generally needs a server-side retrieval service. Hybrid designs can keep recent or personal data local while querying a remote index for the broader corpus.
+## Choose where retrieval happens
 
-Clarify what search means: prefix matching, full-text retrieval, fuzzy matching, filters, semantic retrieval or some combination. Ranking should reflect the product's intent. Exact title matches may outrank body mentions; recency may matter for activity search but not documentation search.
+A small, mostly static corpus can be indexed at build time and searched in the browser. This avoids a runtime service and can work offline, but the device pays for index download, memory and CPU. A large or frequently changing corpus generally needs server-side retrieval. A hybrid design can keep recent or personal data local while querying a remote index for the broader corpus.
 
-## Keep query and result identity aligned
+Clarify what search means: prefix matching, full-text retrieval, fuzzy matching, filters, semantic retrieval or a combination. Ranking should reflect product intent. Exact title matches may outrank body mentions; recency may matter for activity search but not documentation search. Autocomplete and a full search page may need different endpoints: suggestions need a small, fast response, while full search can support facets, pagination and richer filters.
 
-Debounce input to avoid unnecessary work, but don't mistake debounce for race protection. If query `ca` starts before `cat` and returns afterwards, the older result must not replace the newer one. Use AbortController where possible and a monotonically increasing request generation or query identity to reject late results.
+## Give each query a complete identity
 
-Represent the visible state explicitly: idle, loading, results, empty, error. Keep the active keyboard option separate from the selected result. Support arrow keys, Enter, Escape and a clear announcement strategy for assistive technology.
+A search result is a function of more than the text in the input. It may depend on organisation, permissions, locale, filters, sort mode, feature flags and index version. Build a canonical request identity from every input that can change the result. Omitting one creates cache collisions or allows results from the previous context to appear after an organisation switch.
 
-## Scale the index and interaction separately
+Do not put secrets or raw access tokens in cache keys. Use a stable, non-sensitive identity scope. The server must enforce permissions during retrieval; filtering inaccessible results after they reach the browser is not a security boundary.
 
-A compact index, worker-based retrieval and bounded result count can keep local search responsive. Server search may need pagination, query limits and rate controls. Don't download every result simply because the UI shows ten. Cache only where freshness and privacy permit it.
+Debounce input to reduce unnecessary work, but do not mistake debounce for race protection. If query `ca` starts before `cat` and returns afterwards, the older result must not replace the newer one. Abort obsolete requests where possible and also compare a request generation or immutable query identity before committing a response. Cancellation is an optimisation; response validation is the correctness guard.
 
-## Trace one query end to end
+## Model the interaction independently from retrieval
 
-The user types a character. The input updates immediately, but retrieval waits until the debounce window closes. The request captures the query, active organisation and filter set as one immutable input. A new keystroke invalidates the previous generation and aborts its request where possible. When a response arrives, the UI checks that its generation is still current before committing results. Ranking happens against a bounded candidate set, then the result list receives stable keys so highlighting and keyboard focus do not jump unnecessarily.
+Keep the user's current input separate from the last committed query. The interface may continue showing previous results while the next query is pending, but it must make their relationship to the old query clear. Alternatively, clear them immediately if stale matches would be dangerous or confusing.
 
-The selected suggestion is a different concept from the highlighted suggestion. Arrow keys move the active option; Enter commits it; Escape closes the popup without destroying the query. If the query changes, the active option should reset or be reconciled against the new result identities. Screen readers need the result count and active option announced without reading the entire list on every keystroke.
+Represent idle, loading, results, empty and error as distinct states. A timeout is not an empty result. Keep the active keyboard option separate from the selected result: arrow keys move the active option, Enter commits it, Escape closes the popup and Tab follows normal focus order unless there is a strong reason otherwise. When results change, preserve the active option only if its stable ID still exists.
 
-## Know when local search stops being cheap
+Use the combobox/listbox interaction pattern deliberately. The input retains DOM focus while `aria-activedescendant` identifies the active option. Announce result counts and loading changes without forcing assistive technology to reread the entire list on every character. If results are virtualised, keep the active descendant mounted or move active state before unmounting it.
 
-A browser index is attractive while the corpus is modest and can be shipped efficiently. Measure compressed transfer size, decompressed memory and query latency on low-end devices. Moving retrieval to a worker protects input responsiveness but does not remove memory cost. Moving it to the server reduces client work but adds network latency, service availability and privacy considerations. The right boundary follows the corpus and product requirements, not fashion.
+## Scale retrieval and ranking separately
 
-Filters also affect ranking. A query scoped to the current project should not fetch global results and discard most of them in the browser if access control and dataset size require server filtering. Enforce permissions during retrieval; filtering results after they reach the client is not a security boundary.
+For local search, measure compressed transfer size, decompressed memory and query latency on low-end devices. A worker can protect input responsiveness, but it does not remove memory cost or fix a poorly sized index. Bound the candidate set and result count. For server search, use query limits, pagination and rate controls; return stable IDs and only the display projection the interface needs.
 
-## Design the request identity before the cache
-
-A search result is a function of more than the text in the input. It may depend on organisation, permissions, locale, filters, sort mode, feature flags and the index version. Build a canonical request identity from every input that can change the result. Omitting one of these values creates cache collisions: a result fetched for one organisation or permission set can appear in another context.
-
-Do not put secrets or raw access tokens in cache keys. Use a stable identity scope and clear or partition private caches when the authenticated principal changes. The server must enforce access control during retrieval; hiding inaccessible results in the browser is too late.
-
-A practical client state separates the user's current input from the last committed request:
-
-```ts
-interface SearchState {
-  input: string;
-  committedQuery: string;
-  requestId: number;
-  status: 'idle' | 'loading' | 'success' | 'error';
-  results: SearchResult[];
-  activeResultId: string | null;
-}
-```
-
-This lets the interface keep showing useful previous results while a new request is pending, provided it labels them as belonging to the previous query. Alternatively, clear results immediately if showing stale matches would be dangerous or confusing. That is a product decision, not a universal rule.
-
-## Choose a retrieval shape
-
-Prefix suggestions, command search and exploratory full-text search have different latency and ranking requirements. Autocomplete often benefits from a small, fast suggestion endpoint with strict result limits. A full search page can support richer filters, pagination and facets. Reusing one oversized endpoint for both can make keystroke interactions pay for data they do not need.
-
-For a server search API, return stable result IDs, a display projection, matched fields or snippets where useful, and an opaque continuation token. Keep ranking explainability in mind: if users ask why a result appeared, the product may need to expose matched fields or filter context. Do not send entire domain records when the suggestion row needs only a title, type and short description.
-
-## Keyboard interaction is part of the contract
-
-The active suggestion and committed selection are separate. Arrow keys move the active option; Enter commits it; Escape closes the popup; Tab follows the page's normal focus order unless the product has a well-justified alternative. When results are replaced, preserve the active option only if its stable ID still exists. Otherwise reset it to a predictable position.
-
-Use the combobox/listbox interaction pattern deliberately. The input retains DOM focus while `aria-activedescendant` identifies the active option. Announce result counts and loading changes without forcing screen readers to re-read the entire list on every character. If a result list is virtualised, ensure the active descendant remains mounted or move the active state before unmounting it.
-
-## Failure and freshness
-
-A timeout should not turn into an empty state. Empty means the query succeeded and found nothing; error means retrieval failed. Keep those states distinct. If stale-while-revalidate is used, make the freshness policy visible where old data could mislead users. A permission change or organisation switch should invalidate the old request generation immediately, not merely wait for the next response to arrive.
-
-Measure input-to-feedback latency separately from full result latency. The input should remain responsive even if ranking is expensive. A worker can move CPU work off the main thread, but it cannot fix a badly sized index or an algorithm with poor complexity. Profile on low-end devices and realistic corpus sizes before deciding that local search is free.
+Filters affect both ranking and security. A query scoped to a project should be filtered at retrieval time when access control or dataset size requires it, not by downloading global results and discarding most of them in the browser. Cache only where freshness and privacy permit it.
 
 ## Interview exercise
 
-Design global search for a project-management product. Search across projects, tasks and people. The user can switch organisations while a query is in flight. Explain ranking, request cancellation, cache scope, keyboard interaction and how you would evolve from a small corpus to millions of records.
+Design global search for a project-management product. Search across projects, tasks and people. The user can switch organisations while a query is in flight. Explain ranking, request identity, cancellation, keyboard interaction and how you would evolve from a small local corpus to millions of server-indexed records.
