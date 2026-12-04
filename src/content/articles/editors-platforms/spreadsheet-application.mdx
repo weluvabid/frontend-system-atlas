@@ -8,7 +8,7 @@ minutes: 24
 tags: ['spreadsheet', 'dependency-graph']
 searchTerms: ['spreadsheet application', 'spreadsheet', 'dependency-graph']
 prerequisites: ['frontend-state-ownership']
-related: []
+related: ['enterprise-data-grid', 'collaborative-editor', 'visual-workflow-builder']
 featured: true
 ---
 
@@ -43,6 +43,34 @@ When a cell changes, mark dependent nodes dirty and schedule recalculation. If a
 Represent edits as commands with enough before/after information to reverse them. A multi-cell paste should generally be one undo step. Autosave can persist operation batches with a workbook revision, then compact them into snapshots periodically. If a save response is lost, retry using the same operation identity. Do not serialise the entire workbook on every keystroke.
 
 The calculation engine and canvas/grid renderer should communicate through a bounded change protocol. Recalculating a large dependency graph should not block typing or scroll. A worker can own evaluation, but messages need versioning so stale calculation results do not overwrite newer edits.
+
+## Define the workbook data model
+
+A cell's displayed value is not necessarily its stored value. A cell may contain a literal, a formula, formatting, validation rules and metadata. The evaluator produces a calculated value from the stored expression and workbook context. Keep these representations separate so recalculation does not overwrite the user's formula or literal input.
+
+Use stable sheet IDs and coordinate or cell IDs with a defined row/column model. If rows and columns can be inserted, decide whether references are positional or identity-based and define how formulas update. Named ranges, cross-sheet references and deleted cells need explicit semantics. A workbook format that stores only visible strings will become difficult to evolve.
+
+## Parse formulas into a safe representation
+
+A formula parser should produce an AST with a constrained grammar: literals, references, ranges, unary and binary operators, function calls and supported identifiers. Evaluation operates on that representation. Never pass formula text to `eval` or `Function`; formulas are user input and should not become arbitrary JavaScript execution.
+
+The evaluator needs a value model that includes numbers, strings, booleans, dates, blank values and formula errors. Coercion rules must be deliberate. For example, whether blank plus a number behaves like zero is part of spreadsheet semantics, not an incidental JavaScript conversion.
+
+## Maintain a dependency graph efficiently
+
+When a formula changes, update its outgoing references and mark dependent formulas dirty. Recalculate only affected nodes in dependency order. Detect cycles and return a stable circular-reference error. Range dependencies can be large; expanding every range into individual edges may consume excessive memory. Use interval indexes or range-aware dependency structures when measurements show the simple representation is insufficient.
+
+Volatile functions such as current time or random values complicate incremental evaluation because their output can change without a referenced cell changing. Define when they recalculate and make that trigger explicit. Cross-sheet references need the same dependency tracking as local references.
+
+## Persistence and undo
+
+A multi-cell paste should be one logical command, not thousands of unrelated undo entries. Store commands with enough information to reverse or compensate for them. Autosave can persist operation batches with a base workbook revision and compact them into snapshots. If the save response is lost, retry the same operation IDs. On a revision conflict, fetch the canonical version and apply a defined merge or present a conflict; don't overwrite the newer workbook with a stale snapshot.
+
+The calculation engine can run in a worker, but worker messages need workbook and calculation versions. If a user edits a cell while an earlier calculation is running, discard the stale result. Keep the UI responsive by separating input acknowledgement from formula completion and by showing when displayed values are recalculating.
+
+## Clipboard and selection are domain operations
+
+A rectangular selection is a range, not a list of mounted DOM cells. Copy and paste must preserve relative formula references, formats and supported data types. A paste can touch cells outside the visible viewport, so it should operate on the workbook model and then update the rendered projection. Define how protected cells, merged cells and validation rules affect bulk paste before implementing the keyboard shortcut.
 
 ## Interview exercise
 

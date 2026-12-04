@@ -8,7 +8,8 @@ minutes: 18
 tags: ['notifications', 'realtime']
 searchTerms: ['notification center', 'notifications', 'realtime']
 prerequisites: ['messaging-application']
-related: []
+related:
+  ['messaging-application', 'activity-feed-and-timeline', 'data-fetching-and-cache-architecture']
 featured: true
 ---
 
@@ -27,6 +28,24 @@ A single unread count is easy to display but can be ambiguous when notifications
 ## Respect preferences and interruption budgets
 
 A notification center needs preference controls, quiet periods and sensible grouping. Toasts should be reserved for events that deserve immediate attention. Do not announce every incoming event through an assertive live region; that can make an application unusable with assistive technology.
+
+## Separate notification creation from presentation
+
+A notification is a user-facing projection of an event. The event producer should not need to know whether the user sees a toast, inbox row, email or push alert. The backend applies preferences, grouping, delivery policy and access rules; the frontend presents the resulting inbox and transient feedback.
+
+Define identity and lifecycle explicitly: created, unread, read, archived, dismissed or expired. Some notifications are durable records; a toast is a transient presentation of one. Do not use the presence of a toast as the source of truth for unread count. Read state may be per user and may be updated on multiple devices.
+
+## Keep unread counts coherent
+
+An unread count can be exact, approximate or capped (for example, `99+`). Decide which contract the product needs. If a user marks one notification read while another tab receives a new notification, blindly decrementing a cached count can produce drift. Prefer server-confirmed state or a versioned delta protocol that can detect missed updates. Reconcile on focus or reconnect.
+
+## Group without hiding important events
+
+Grouping repeated events reduces noise, but it changes what a row represents. A group needs a stable key, a count, a latest event and a clear read-state rule. If one member of a group is read, decide whether the whole group becomes read or whether individual items remain independently addressable. Critical security or billing events may need to bypass ordinary grouping and preference suppression.
+
+## Delivery channels fail independently
+
+The inbox may be available while push permission is denied or an email provider is delayed. Keep channel delivery status separate from the durable notification record. The browser should handle permission prompts as a user choice, not repeatedly ask after denial. When a push arrives, use it to refresh the inbox; do not assume its payload is the complete canonical notification.
 
 ## Interview exercise
 

@@ -8,7 +8,12 @@ minutes: 20
 tags: ['architecture', 'decomposition']
 searchTerms: ['decomposing a frontend system', 'architecture', 'decomposition']
 prerequisites: []
-related: []
+related:
+  [
+    'requirements-and-capacity-estimation',
+    'frontend-state-ownership',
+    'frontend-reliability-and-recovery',
+  ]
 featured: true
 ---
 
@@ -31,6 +36,33 @@ A useful first diagram has four lanes: user interaction, frontend application, b
 ## Keep the first design deliberately small
 
 Choose the simplest architecture that satisfies the stated constraints. A modular frontend with clear feature boundaries is often enough. Microfrontends, event buses, custom state stores and client-side orchestration are costs, not signs of seniority. Introduce them when independent deployment, team ownership, scale or runtime isolation makes the cost worthwhile.
+
+## Turn the brief into a small set of contracts
+
+Before drawing a component tree, write down the contracts the system must keep. A contract describes an observable rule: a user cannot see another tenant's records; a confirmed reservation cannot exceed capacity; a filter change eventually produces results for that exact filter; an unsent draft survives a refresh. Contracts are more useful than a list of screens because they survive redesigns.
+
+Group the system around capabilities that own meaningful rules. In an order product, catalogue browsing, cart calculation, inventory reservation and payment may be separate capabilities even if one team owns the frontend. A frontend feature boundary is useful when it contains a cohesive workflow and can evolve without forcing unrelated features to change. Do not create a package for every noun in the domain.
+
+## Map commands, facts and projections
+
+A command asks the system to do something: reserve a slot, rename a project or submit a payment. A fact reports what happened: reservation confirmed, project renamed or payment processing. The UI often sends a command and then updates several projections after receiving the resulting fact. This distinction helps avoid treating a button click as proof that the business operation succeeded.
+
+For each important journey, trace:
+
+1. What the user intends.
+2. What validation can happen locally.
+3. Which authority must accept the command.
+4. What durable result is produced.
+5. How other parts of the UI learn about it.
+6. What happens if the response is lost.
+
+If the same business rule is independently implemented in multiple components, it will eventually disagree. Keep authoritative validation on the server and use client validation for fast feedback, not as a substitute.
+
+## Choose boundaries that contain change
+
+A boundary is justified when it isolates a different owner, lifecycle, security context, deployment cadence or failure mode. A chart widget may be a component boundary but not a separate domain. A payment provider integration may deserve an adapter because its protocol and failure behaviour differ from the rest of checkout. A microfrontend is justified only when runtime or team independence is worth the duplicated dependencies, integration complexity and cross-boundary coordination.
+
+A useful design is not the one with the most boxes. It is the smallest design in which important invariants have a clear owner and failures can be understood locally.
 
 ## Interview exercise
 

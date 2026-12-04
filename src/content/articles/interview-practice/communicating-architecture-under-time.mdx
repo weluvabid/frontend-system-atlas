@@ -8,7 +8,12 @@ minutes: 14
 tags: ['interview', 'communication']
 searchTerms: ['communicating architecture under time pressure', 'interview', 'communication']
 prerequisites: []
-related: []
+related:
+  [
+    'frontend-system-design-interview-method',
+    'frontend-system-design-drills',
+    'requirements-and-capacity-estimation',
+  ]
 featured: false
 ---
 
@@ -31,3 +36,15 @@ Do not spend the entire interview drawing. Reserve time to trace a critical flow
 ## Practice prompt
 
 Take a design you know and explain it in five minutes using one architecture diagram and one sequence diagram. Then remove half the boxes without losing the ownership boundaries. If the diagram still works, it was probably showing too much implementation detail.
+
+## Use the whiteboard as shared working memory
+
+Label the authority for important data and mark asynchronous boundaries. Use arrows for commands and returned facts rather than drawing undifferentiated connections. If a request can be retried, mark its operation identity. If a result can be stale, mark its freshness or revision. Small annotations prevent long verbal explanations later.
+
+## Manage depth deliberately
+
+Do not spend half the interview choosing a state library. Establish the domain model and data flow first. Then go deeper on the two or three risks that dominate the prompt. If the interviewer asks about a secondary concern, answer it and return to the main design rather than expanding every branch equally.
+
+## Say what you are assuming
+
+Use short statements such as “I'll assume the server is authoritative for inventory and the UI may show cached availability, but confirmation must revalidate.” This makes the model testable. If the interviewer changes the assumption, show which parts of the architecture change and which remain stable.

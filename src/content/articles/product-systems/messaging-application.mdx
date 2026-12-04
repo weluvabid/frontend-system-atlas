@@ -8,7 +8,7 @@ minutes: 24
 tags: ['messaging', 'realtime']
 searchTerms: ['messaging application', 'messaging', 'realtime']
 prerequisites: ['frontend-reliability-and-recovery']
-related: []
+related: ['notification-center', 'collaborative-editor', 'cross-tab-coordination']
 featured: true
 ---
 
@@ -41,6 +41,36 @@ The realtime event may arrive before the acknowledgement. Both must reconcile to
 A busy group can produce events faster than the UI should render them. Batch incoming events, coalesce read receipts and presence changes, and avoid triggering a full transcript render for each event. Keep durable message events separate from ephemeral typing indicators. When the tab is backgrounded, reduce nonessential work and catch up from a server cursor when it becomes active again.
 
 The history API should use a stable cursor. Loading older messages must preserve the reader's visual anchor rather than snapping to the bottom. A conversation with thousands of messages needs bounded DOM and a policy for retaining local drafts and pending sends when older history is evicted.
+
+## Define message identity and ordering
+
+A message needs a stable client-generated identity before the server acknowledges it. That allows the optimistic row to be reconciled with the canonical message instead of appearing twice. Keep the client ID, server ID, conversation ID, sender, creation timestamp, server sequence or cursor, and delivery state distinct. Timestamps alone are not a reliable total ordering mechanism: clocks drift and two messages can share the same timestamp.
+
+For a conversation, the server can assign a monotonically increasing sequence or provide an ordered cursor. The client should use that server ordering for canonical history while preserving a pending local message until it is acknowledged or definitively rejected. If a message is retried after a timeout, reuse its idempotency key. Otherwise a lost acknowledgement can create duplicates.
+
+## Treat realtime as an acceleration path
+
+The durable message history is the source of truth. WebSocket or another push channel tells connected clients that something changed; it should not be the only way to recover missed messages. On reconnect, request messages after the last acknowledged cursor. If the server reports that the cursor has expired, fetch a fresh bounded history window and reconcile by stable IDs.
+
+A socket connection can deliver duplicates, delayed events or events after a reconnect race. Make event application idempotent. Track the highest contiguous sequence applied where the server provides one, and buffer later events only within a bounded gap. If the gap does not close, resynchronise from the durable history rather than waiting forever.
+
+## Model delivery separately from reading
+
+Sent, accepted, delivered to a device and read are different claims. A multi-device user may have several delivery acknowledgements. Decide whether the UI shows per-device delivery, per-user delivery or a simpler conversation-level indicator. Read receipts should be monotonic where possible and should not move backwards because an older event arrives late.
+
+Typing indicators and presence are ephemeral. They can expire automatically and should not be persisted as durable conversation history. Throttle updates and tolerate loss. A dropped typing event is harmless; a dropped message event must be recovered.
+
+## Keep the conversation view bounded
+
+Load an initial recent window and fetch older history when the user scrolls upward. Preserve the visual anchor when older messages are prepended; otherwise the viewport jumps. Virtualisation helps with long histories but complicates variable-height messages, image loading, focus and browser find. It should be introduced when measured DOM and layout costs justify it.
+
+Do not assume that scrolling to the bottom is always correct. If the user is reading older messages, new messages should increment an unread indicator without stealing the viewport. When the user is already near the bottom, follow-tail behaviour can be appropriate. Define the threshold and test it with content that changes height after images or attachments load.
+
+## Handle optimistic sends honestly
+
+A pending message can appear immediately, but its state must remain visible until acknowledged. A definite validation rejection can mark it failed and allow editing or retry. A timeout leaves the outcome unknown; retry with the same operation identity or query by client message ID. Do not generate a new ID for every retry. On logout or account switch, clear private conversation caches and close the connection before another identity becomes active.
+
+For scale, separate the conversation read model from message submission and realtime fan-out. The frontend should not assume one socket per conversation or one global subscription. Subscribe only to the conversations the user needs, batch presence where possible, and let the server enforce membership on every subscription and history request.
 
 ## Interview exercise
 

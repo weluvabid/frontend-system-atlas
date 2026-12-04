@@ -8,7 +8,12 @@ minutes: 22
 tags: ['plugins', 'platform']
 searchTerms: ['plugin-based frontend platform', 'plugins', 'platform']
 prerequisites: []
-related: []
+related:
+  [
+    'microfrontend-architecture',
+    'frontend-platform-and-design-system',
+    'frontend-security-and-permission-boundaries',
+  ]
 featured: true
 ---
 
@@ -27,6 +32,24 @@ Define installation, activation, deactivation, upgrade and failure behaviour. A 
 ## Compatibility is a product decision
 
 Publish a supported API surface, semantic versioning policy, deprecation windows and compatibility tests. Avoid exposing internal component state or styling details. Measure adoption and failure rates rather than the number of available extensions.
+
+## Define the extension contract
+
+A plugin needs a manifest, identity, version, declared capabilities, lifecycle hooks and a communication contract. The host decides which extension points exist and what data can cross them. Avoid exposing arbitrary internal objects; once plugins depend on implementation details, the host cannot evolve safely.
+
+A manifest can declare routes, navigation contributions, panels, commands or data adapters. Validate it before activation and reject unsupported versions or capabilities. Plugin discovery and activation should be separate: the host may know a plugin exists without loading its code on every route.
+
+## Isolation is a spectrum
+
+A plugin running in the same JavaScript realm shares the host's privileges and can interfere with global state. Module boundaries improve organisation but are not a security sandbox. For untrusted or independently governed code, use a stronger boundary such as an iframe with a restrictive sandbox and a narrow message protocol. That introduces serialization, focus, styling and performance costs, so choose based on the trust model.
+
+## Version the host-plugin protocol
+
+Messages should carry a protocol version, request ID and typed payload. Validate incoming messages and handle unknown message types. Plugin failures should be isolated so one extension cannot crash the whole shell. Define timeout and cancellation behaviour for lifecycle hooks, and provide a way to disable a plugin that repeatedly fails.
+
+## Make permissions explicit
+
+A plugin should request capabilities rather than assume access to everything the host can do. The host grants only the capabilities allowed for the current user and tenant. The backend must still enforce access when the plugin calls an API; hiding a capability in the client is not authorisation.
 
 ## Interview exercise
 

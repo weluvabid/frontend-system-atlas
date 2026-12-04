@@ -14,7 +14,12 @@ searchTerms:
     'authorization',
   ]
 prerequisites: []
-related: []
+related:
+  [
+    'data-fetching-and-cache-architecture',
+    'file-management-and-upload-platform',
+    'plugin-based-frontend-platform',
+  ]
 featured: true
 ---
 
@@ -35,6 +40,24 @@ Account and tenant switching must update more than the header. Abort requests as
 User-generated HTML, URLs, filenames and rich-text documents can cross security boundaries. Prefer text rendering and safe DOM APIs. If rich HTML is required, use a maintained sanitizer with a narrow policy. Avoid treating a client-side route guard or hidden navigation item as protection for data.
 
 Cookies, tokens and cross-origin requests have different threat models. Choose session mechanisms deliberately, account for CSRF where cookie authentication is used, and avoid storing long-lived credentials in script-readable storage without a clear threat analysis.
+
+## Treat identity changes as an application-wide transition
+
+Switching organisation or signing out affects more than the navigation menu. Abort requests scoped to the previous identity, clear or partition private caches, close realtime subscriptions and reset any selected resource that is no longer visible. Late responses from the previous identity must not repopulate the new session's UI. Make the transition atomic from the user's perspective: do not briefly render a mixture of old and new tenant data.
+
+## Permissions are contextual and can change
+
+A user may be allowed to view a record but not edit it, or may edit it only while a workflow is in a particular state. Model capabilities at the level the product needs, but treat them as hints for presentation. The server checks every read and write. A permission update should invalidate affected cached data and remove actions that are no longer available.
+
+For bulk actions, the server must re-evaluate permissions for every affected record at execution time. A client-side selection can outlive a role change or contain IDs that have since moved to another tenant. Return partial outcomes clearly when some records are no longer eligible.
+
+## Keep untrusted content inert
+
+User-controlled text can appear in titles, filenames, URLs, rich text, previews and error messages. Render text as text. If rich HTML is a product requirement, use a maintained sanitizer with an explicit allowlist and keep dangerous URL schemes out. Avoid constructing HTML strings from user data. Content Security Policy can reduce the impact of injection but does not replace safe rendering.
+
+## Separate authentication from authorisation
+
+A valid session proves an identity; it does not prove permission to perform every action. Route guards and hidden controls improve navigation but are not security boundaries. Protect API operations, object access and subscription channels on the server. For cookie-based sessions, account for CSRF and cookie attributes; for token-based designs, understand where tokens are stored and what scripts can access.
 
 ## Interview exercise
 

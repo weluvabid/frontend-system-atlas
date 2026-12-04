@@ -8,7 +8,12 @@ minutes: 22
 tags: ['analytics', 'dashboard']
 searchTerms: ['analytics dashboard', 'analytics', 'dashboard']
 prerequisites: ['data-fetching-and-cache-architecture']
-related: []
+related:
+  [
+    'requirements-and-capacity-estimation',
+    'data-fetching-and-cache-architecture',
+    'map-based-application',
+  ]
 featured: true
 ---
 
@@ -41,6 +46,36 @@ For a financial or operational dashboard, consider a server-issued snapshot or q
 A browser should not fetch and retain every raw row just to export a large report. Ask the backend to create an export job using the same filter identity, return a job ID and let the UI track progress. The export should be bound to the user's permissions at execution time and have an expiry policy. If the dashboard filters change while the export runs, the exported artifact should still identify the original query parameters.
 
 Live updates need backpressure. If events arrive faster than charts can update, batch them into a periodic refresh or aggregate deltas. Rendering every tick can consume the main thread without improving the information the user sees.
+
+## Give filters one canonical meaning
+
+A dashboard usually has global filters and widget-specific filters. Define how they combine rather than letting each chart interpret them independently. For example, a global date range and tenant scope may apply to every widget, while a funnel chart adds a conversion step and a retention chart adds a cohort definition. The final query should be inspectable and serialisable so the URL can represent a saved view.
+
+A filter model should distinguish user intent from backend query syntax. The UI may represent a date range as local calendar dates, while the API needs an explicit timezone and half-open interval. Prefer `[start, end)` boundaries to avoid ambiguous end-of-day timestamps. Decide whether a dashboard's dates are interpreted in the viewer's timezone, the organisation's timezone or UTC. This choice affects every chart and export.
+
+## Coordinate widget loading without coupling widgets
+
+Widgets should not have to wait for every other widget unless the product has a real dependency between them. Load independent panels concurrently, give each a bounded loading state and allow one failure without blanking the page. A dashboard-level shell can own the canonical filter state while each widget owns its query lifecycle and presentation state.
+
+When a global filter changes, cancel or supersede obsolete widget requests. Use a query generation or immutable query key so a slow response for the previous date range cannot overwrite the current chart. If some widgets share an expensive aggregation, consider a dashboard query endpoint that returns several related projections. That can reduce duplicate work, but it also couples widget deployment and failure domains. Measure before consolidating.
+
+## Make visualisations explain the data they show
+
+A chart is not the data model. Keep the response contract independent of the charting library: metric identity, dimensions, bucket boundaries, values, units, null/missing semantics and freshness metadata. A zero is not the same as a missing value. A partial bucket is not the same as a complete one. Preserve those distinctions through formatting and tooltip behaviour.
+
+Downsampling is appropriate for dense time series when the visual resolution cannot show every point. It is not appropriate when the user expects exact values or needs to inspect individual events. Offer drill-down or a table view when a chart compresses important detail. Avoid silently changing aggregation rules when the user zooms; make the level of aggregation explicit.
+
+## Cache at the right level
+
+Cache keys need the tenant, permission scope, metric, dimensions, filter set, timezone, aggregation and relevant data version. A dashboard cache that ignores one of these can show plausible but incorrect numbers. Some data can be cached for minutes; operational dashboards may need much shorter freshness windows. The server should communicate freshness or an `asOf` timestamp so the UI can avoid implying that every panel is live.
+
+Saved dashboards introduce another version boundary. A saved view should store a validated query definition, not arbitrary executable code. When a metric or dimension is removed, loading the saved view should report which part is no longer supported and allow the user to repair it.
+
+## What to do when the data is incomplete
+
+Partial availability is normal. One aggregation may time out while others succeed; a long-running query may return a job ID; a permissions change may remove one widget. Keep successful panels visible, mark failed panels locally and offer a retry that preserves the current filters. For expensive exports, create a server-side job and let the UI observe its status rather than holding a browser request open for minutes.
+
+The interview discussion should include how you would detect slow queries, prevent a filter change from flooding the backend, and decide which calculations belong in the data platform rather than the browser. The chart library is usually the least interesting part of that answer.
 
 ## Interview exercise
 

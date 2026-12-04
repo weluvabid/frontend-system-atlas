@@ -8,7 +8,7 @@ minutes: 18
 tags: ['browser', 'coordination']
 searchTerms: ['cross-tab coordination', 'browser', 'coordination']
 prerequisites: ['frontend-security-and-permission-boundaries']
-related: []
+related: ['frontend-state-ownership', 'client-side-synchronization-engine', 'messaging-application']
 featured: false
 ---
 
@@ -23,6 +23,24 @@ Send small events such as “identity changed”, “resource invalidated” or 
 ## Coordinate expensive work
 
 If several tabs perform the same refresh or sync job, use a lease or lock with expiry and ownership rather than assuming one tab remains alive. Browser tabs can be suspended or killed. A leader must renew its lease, and followers need a fallback when the leader disappears. Where available, Web Locks can simplify same-origin mutual exclusion, but durable correctness must still be enforced by the server.
+
+## Choose a leader only when it buys something
+
+A single tab can own a polling loop or realtime connection while other tabs receive updates through BroadcastChannel. This can reduce duplicate network work, but leader election adds lease expiry, crash recovery and split-brain behaviour. If duplicate subscriptions are cheap and harmless, independent connections may be simpler and more reliable.
+
+If a leader is used, store a lease with an expiry and use an atomic mechanism such as an IndexedDB transaction or an available browser lock to claim it. A heartbeat alone is not proof that a tab is alive; background tabs can be throttled. Followers must tolerate leader loss and elect a replacement without losing durable work.
+
+## Broadcast invalidations, not authority
+
+BroadcastChannel messages are ephemeral and can be missed by tabs that are suspended or opened later. Send compact events such as “entity X changed” or “refresh cursor Y”; let each tab read the canonical data from shared storage or the server. Do not rely on broadcast payloads as the only record of a mutation.
+
+## Coordinate account and lifecycle changes
+
+When one tab logs out or switches tenant, other tabs need to stop using the previous identity. Broadcast a session transition, close identity-scoped connections and clear or partition private caches. The server remains the final authority, but cross-tab coordination reduces the window in which another tab can display stale private data.
+
+## Test browser lifecycle behaviour
+
+Exercise tab crash, laptop sleep, browser restart, duplicated tabs and a suspended background tab waking after its lease expired. Browser scheduling is not deterministic. The protocol should converge after missed messages rather than assuming every tab observes every event in order.
 
 ## Interview exercise
 

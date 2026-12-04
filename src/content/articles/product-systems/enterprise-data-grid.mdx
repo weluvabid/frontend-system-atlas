@@ -8,7 +8,8 @@ minutes: 24
 tags: ['data-grid', 'virtualization']
 searchTerms: ['enterprise data grid', 'data-grid', 'virtualization']
 prerequisites: ['frontend-state-ownership', 'data-fetching-and-cache-architecture']
-related: []
+related:
+  ['frontend-state-ownership', 'data-fetching-and-cache-architecture', 'spreadsheet-application']
 featured: true
 ---
 
@@ -41,6 +42,38 @@ Sorting and filtering complicate this flow. An edited row may no longer belong i
 A grid needs a deliberate focus model. Roving tabindex or an active-cell coordinate can keep only one cell in the tab order while arrow keys move within the grid. When virtualisation unmounts the active cell, the grid must move the viewport and restore focus to the corresponding logical cell. Column resize, menus and inline editors need predictable Escape and Enter behaviour. These decisions should be designed with the data model, not bolted on after virtualisation.
 
 For very large datasets, avoid computing every visible cell on every scroll event. Keep row measurement bounded, memoise only stable projections and profile actual layout work. Virtualisation can itself become expensive when row heights vary dramatically or measurement forces synchronous layout.
+
+## Define the query contract
+
+The query is part of the grid's public state, not an implementation detail hidden inside a table component. A useful request shape might contain a filter expression, ordered sort descriptors, a cursor, a page size and a projection of requested columns. Give each query a canonical representation so equivalent filters produce the same cache identity. Keep server-owned fields such as tenant scope and permission context outside user-editable query state; the server derives those from the authenticated request.
+
+A cursor should describe a position in a stable ordering, not merely an offset. Offset pagination becomes expensive for deep pages and can skip or duplicate rows when records are inserted between requests. A cursor based on the sort tuple and a unique tie-breaker gives the server a deterministic continuation point. If the sort is not unique, append the row ID as the final ordering key. The client should treat cursors as opaque tokens.
+
+Counts need their own semantics. An exact count over a complex filtered dataset may be expensive and may become stale immediately. Decide whether the product needs an exact total, an approximate count, or simply a `hasMore` signal. Do not make every grid request wait for a count that the user rarely needs.
+
+## Make bulk actions explicit
+
+Bulk selection is often the most consequential state in a grid. A useful model distinguishes explicit selection from query-wide selection:
+
+```ts
+type Selection =
+  | { mode: 'explicit'; ids: ReadonlySet<string> }
+  | { mode: 'allMatching'; queryToken: string; excludedIds: ReadonlySet<string> };
+```
+
+The query token represents the server-defined result set at a point in time. The server must still re-check permissions and eligibility when the action executes. A selection made yesterday is not authority to modify records that the user can no longer access today. For destructive operations, show the scope in the confirmation step and report partial outcomes per record rather than presenting a misleading all-or-nothing success.
+
+## Treat the grid as several coordinated state machines
+
+The query lifecycle, cell editor lifecycle and focus lifecycle should not be collapsed into one giant component state object. A query can be loading while a cell has an unsaved draft. A row can be refreshed while its editor remains open. A column menu can own focus while the active cell remains logically selected. Give each concern a small model and define the events that cross boundaries.
+
+For example, a server refresh should update the canonical row snapshot. If a user has a draft edit, compare the draft's base revision with the new revision. If the edited field is unchanged remotely, the draft may remain valid. If the same field changed, mark a conflict. This is more useful than either blindly overwriting the draft or freezing the entire row whenever a refresh arrives.
+
+## Capacity and failure decisions
+
+Measure more than DOM node count. A grid can render 40 rows and still be slow because each scroll recalculates expensive cell formatters, recreates thousands of closures, or triggers layout through variable-height measurement. Profile scroll, keyboard navigation, bulk selection and edit commits separately. Keep expensive aggregation on the server or in a worker when it is deterministic and independent of DOM state.
+
+A failed page request should not erase the rows already visible. Keep the previous window while showing a local error and a retry action. A failed mutation should preserve the user's draft and explain whether the server rejected it or whether the outcome is unknown. An unknown outcome is not the same as a definite failure: query the operation status or retry with the same idempotency key before issuing a new command.
 
 ## Interview exercise
 

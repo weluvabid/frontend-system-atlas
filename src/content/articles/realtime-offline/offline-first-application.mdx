@@ -8,7 +8,8 @@ minutes: 24
 tags: ['offline', 'sync']
 searchTerms: ['offline-first application', 'offline', 'sync']
 prerequisites: ['frontend-state-ownership', 'frontend-reliability-and-recovery']
-related: []
+related:
+  ['client-side-synchronization-engine', 'cross-tab-coordination', 'frontend-state-ownership']
 featured: true
 ---
 
@@ -43,6 +44,41 @@ A local projection can show pending changes, but the interface must make their s
 IndexedDB quotas vary by browser and device, and storage can be evicted. Handle quota errors as normal failures. Define what can be discarded, what must be synchronised before eviction and how the user is warned when durable local work cannot be saved. Attachments should use a separate transfer lifecycle; storing a large binary blob and a pending metadata record does not guarantee the upload will finish.
 
 Service workers can cache application assets and support background work, but they do not make arbitrary application state durable or guarantee background sync execution. The app must recover when the browser never runs a scheduled sync event.
+
+## Choose the consistency promise
+
+“Works offline” is not one requirement. It may mean the user can read a recent snapshot, edit a draft, create records that sync later, or complete a workflow whose effects are legally or financially consequential. These capabilities have different safety boundaries. Make a per-operation policy rather than putting a single offline badge on the whole application.
+
+A useful classification is:
+
+- Read-only data can be served from a cached snapshot with a visible freshness timestamp.
+- User-owned drafts can often be edited locally and synchronised later.
+- Shared records need conflict detection or domain-specific merge rules.
+- Scarce resources, payments and permission-sensitive actions generally require online authority or a server-issued capability with explicit limits.
+
+## Persist intent as operations
+
+A local database should store both the current materialised view and the pending operations needed to reproduce the user's intent. An operation needs a stable ID, entity ID, operation type, payload, base revision, creation time and retry state. The outbox is committed in the same local transaction as the visible local change; otherwise the UI can show an edit that was never queued for synchronisation.
+
+On reconnect, send operations in a defined order where dependencies require it. The server acknowledges operation IDs and returns canonical entity revisions. A retry uses the same operation ID. If the server has already applied it, it returns the prior outcome rather than applying it twice.
+
+## Conflict resolution belongs to the domain
+
+Last-write-wins is easy to implement and often wrong. It can be acceptable for a low-risk preference, but it can silently discard a user's work on shared documents. Other domains may use field-level merge, append-only events, set union, explicit conflict UI or a specialised collaborative algorithm. Pick the smallest rule that preserves the product's invariants.
+
+A conflict response should include enough information to explain what changed. The client can then merge non-overlapping fields, ask the user to choose, or preserve both versions. Do not blindly replay an old operation against a new revision if its meaning depended on the original state.
+
+## Treat the service worker as transport, not the database
+
+A service worker can help cache the application shell and coordinate background work where supported. It is not a guaranteed always-running process. Browsers can suspend it, restrict background sync and evict storage. The application must also synchronise when it is open and recover when background execution never happens.
+
+IndexedDB transactions are asynchronous and can be interrupted by tab closure or quota failure. Keep transactions short, avoid awaiting unrelated network work inside them, and handle quota errors explicitly. Storage persistence can be requested, but it is not a promise that data can never be evicted. Important user data needs export or server backup strategies appropriate to the product.
+
+## Multiple tabs and account boundaries
+
+Two tabs can edit the same local database. Use revision checks or a coordination mechanism to avoid lost updates. BroadcastChannel can notify other tabs that data changed, but the message is an invalidation hint; the durable database remains authoritative. On logout, stop sync, clear identity-scoped data according to the product's retention policy and prevent queued operations from being sent under a different account.
+
+The UI should show what is local, pending, synchronised or conflicted. “Saved” should mean something precise. For an offline edit, say it is saved on this device and awaiting sync rather than implying that the server has received it.
 
 ## Interview exercise
 

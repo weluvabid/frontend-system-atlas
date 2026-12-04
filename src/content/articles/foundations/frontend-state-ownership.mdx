@@ -8,7 +8,8 @@ minutes: 18
 tags: ['state', 'architecture']
 searchTerms: ['state ownership in frontend applications', 'state', 'architecture']
 prerequisites: []
-related: []
+related:
+  ['data-fetching-and-cache-architecture', 'offline-first-application', 'collaborative-editor']
 featured: true
 ---
 
@@ -37,6 +38,22 @@ State transitions should be explicit where they carry business meaning. A checko
 ## Make lifecycle part of the design
 
 Ask what happens on route change, refresh, tab duplication, logout, account switch and offline restart. State that is harmless within one session may become a privacy leak if it survives identity changes. State that is convenient in memory may be lost during a browser crash.
+
+## Use the URL as a state boundary deliberately
+
+A value belongs in the URL when it should survive reloads, be bookmarkable, be shareable or participate in browser navigation. Search query, selected project, filters and sort order often qualify. Open tooltip state usually does not. Sensitive values, transient form secrets and large unbounded drafts generally do not belong in query parameters.
+
+The URL is an external input. Parse and validate it, provide defaults, and handle unknown or obsolete values. Avoid maintaining two independently writable versions of the same filter in both the URL and a global store. Choose one canonical owner and derive the other representation from it.
+
+## State transitions need ownership too
+
+A draft and a committed entity are not the same value. The editor owns the draft until the user submits; the server owns the committed record. When a remote refresh arrives during editing, decide whether to preserve the draft, show a conflict or merge fields. Replacing the draft with the latest server value can erase user work; ignoring every refresh can hide important concurrent changes.
+
+For workflows, model meaningful states and legal transitions rather than unrelated booleans. A payment flow with `isLoading`, `isPaid`, `hasError` and `isCancelled` can accidentally represent impossible combinations. A discriminated state model makes the allowed states explicit and gives each transition a place to handle side effects.
+
+## Test lifetime boundaries
+
+The most revealing state tests are often not component snapshots. Test refresh, back/forward navigation, duplicate tabs, account switch, route change during a request, browser restart and offline recovery. These transitions expose values that were stored at the wrong level or had no defined owner.
 
 ## Interview exercise
 

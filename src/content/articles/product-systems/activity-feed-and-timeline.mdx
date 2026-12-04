@@ -8,7 +8,7 @@ minutes: 20
 tags: ['feed', 'pagination']
 searchTerms: ['activity feed and timeline', 'feed', 'pagination']
 prerequisites: []
-related: []
+related: ['messaging-application', 'notification-center', 'data-fetching-and-cache-architecture']
 featured: true
 ---
 
@@ -29,6 +29,24 @@ Optimistic likes or acknowledgements should be associated with the item and oper
 ## Bound memory and work
 
 Infinite scroll needs a retention strategy. Virtualisation reduces DOM work but does not automatically bound the in-memory item collection. Decide whether older pages remain in memory, are evicted, or can be reloaded. Preserve scroll anchoring when items are inserted or removed.
+
+## Define the event contract
+
+An activity item is usually a projection of a domain event, not the event record itself. The event may contain internal fields that should never be exposed to the feed. Define a presentation contract with actor, action, target, timestamp, grouping key, visibility scope and a stable event ID. Keep the underlying event immutable where possible; generate display text from typed event data rather than storing arbitrary HTML sentences.
+
+Feeds need a policy for edits and deletions. If a task is renamed, should an old activity item show the historical title or the current title? If a user loses access to a project, should old events disappear? These are product and privacy rules that affect the feed projection and cache invalidation.
+
+## Pagination and grouping
+
+Use a stable cursor based on the feed's ordering, with a unique tie-breaker. New events can arrive while the user is paging backwards, so offset pagination can duplicate or skip items. Group related events only when the grouping rule is deterministic and the group can be updated without reshuffling the whole list. A group that changes as new events arrive should have a stable identity.
+
+If the feed mixes several sources, define whether ordering is globally consistent or best-effort. Merging independent event streams by client timestamps can produce surprising order. The server may need to assign a feed sequence or return a cursor that captures the merged position.
+
+## Realtime should not move the reader
+
+When the user is at the top of a live feed, new items can be inserted naturally. When the user has scrolled down, preserve the reading position and show a new-activity indicator. Do not prepend content in a way that shifts the item being read. If an item is removed due to permission changes, preserve a sensible focus and scroll position.
+
+A reconnect should fetch events after the last known cursor. Push messages are hints to refresh or append; the durable feed endpoint remains the recovery path. Deduplicate by stable event ID because push delivery can repeat.
 
 ## Interview exercise
 

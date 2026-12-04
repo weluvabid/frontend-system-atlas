@@ -8,7 +8,12 @@ minutes: 18
 tags: ['interview', 'method']
 searchTerms: ['a method for frontend system-design interviews', 'interview', 'method']
 prerequisites: []
-related: []
+related:
+  [
+    'communicating-architecture-under-time',
+    'requirements-and-capacity-estimation',
+    'decomposing-frontend-systems',
+  ]
 featured: true
 ---
 
@@ -37,3 +42,17 @@ For each important choice, explain the constraint it addresses, the cost it intr
 ## Practice prompt
 
 Design a shared task board. You have 35 minutes. Clarify requirements, sketch boundaries, model task state, trace an edit, handle two users editing the same task and explain how the system behaves when one client disconnects. Finish by naming the first simplification you would make for an MVP.
+
+## Keep the conversation interactive
+
+A design interview is not a monologue. State the assumptions you are making, then invite correction before committing to a detailed design. If the interviewer gives a constraint, update the architecture explicitly rather than defending the original plan. The ability to revise a design is evidence of reasoning, not a failure to prepare.
+
+Use a visible structure: requirements, core entities, ownership boundaries, critical flows, failure cases and trade-offs. Spend the most time on the parts that distinguish this problem. A booking system deserves more discussion of capacity and idempotency than of component composition; a whiteboard deserves more discussion of geometry and collaboration.
+
+## Draw only what the discussion needs
+
+Start with a small context diagram. Add sequence diagrams when ordering or asynchronous behaviour is important. Add a state machine when transitions and recovery matter. Avoid drawing every component or naming every service before the requirements justify them. A diagram should answer a question, not decorate the answer.
+
+## Close with an explicit trade-off
+
+Summarise what the design optimises, what it deliberately does not solve and which assumption would force a change. This gives the interviewer a natural place to challenge the design and demonstrates that you understand its limits.

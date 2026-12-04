@@ -8,7 +8,12 @@ minutes: 22
 tags: ['files', 'uploads']
 searchTerms: ['file management and upload platform', 'files', 'uploads']
 prerequisites: []
-related: []
+related:
+  [
+    'offline-first-application',
+    'frontend-security-and-permission-boundaries',
+    'frontend-reliability-and-recovery',
+  ]
 featured: true
 ---
 
@@ -27,6 +32,30 @@ Bytes sent are not the same as a file being available. Show transfer progress se
 ## Recovery is the core feature
 
 Persist enough session metadata to resume after refresh, but never persist signed upload credentials longer than necessary. On restart, ask the server which parts were accepted and reconcile local progress. Expired sessions should be recreated safely. Duplicate finalisation requests should be idempotent.
+
+## Make upload a durable state machine
+
+An upload can move through `created`, `transferring`, `paused`, `finalising`, `processing`, `available`, `failed` and `cancelled`. Not every provider exposes these exact states, but the product needs a coherent model across browser, API and storage. Transfer completion is only one transition; virus scanning, checksum validation, media processing and metadata extraction may still be running.
+
+The upload session should identify the file, owner, target folder, expected size, checksum policy, chunk layout and expiry. The server issues narrowly scoped transfer credentials and records accepted parts. The browser should not decide that a file is available merely because all PUT requests returned success.
+
+## Bound concurrency and memory
+
+Do not read a multi-gigabyte file into one ArrayBuffer. Slice it into chunks and keep only a bounded number of chunks in flight. The concurrency limit should account for network conditions, device memory and server limits. A user on a constrained mobile connection may need a lower limit than a desktop on a fast network. Pause should stop scheduling new chunks and abort in-flight requests where safe; the server's accepted-part list remains authoritative.
+
+Hashing can be incremental, ideally in a worker, so the main thread remains responsive. A checksum can detect corruption but does not replace server-side validation or malware scanning. Be clear about whether the checksum is per part, whole file or both.
+
+## Resume by reconciling with the server
+
+Persist the upload ID, file metadata and enough local information to locate the selected file again. Browser file handles are permission-sensitive and may not survive every context. On resume, ask the server which chunks were accepted and continue from that state. Do not trust only a local bitmap: the browser may have crashed after the server stored a chunk but before local progress was updated.
+
+If the session expired, create a new session and determine whether the stored parts can be reused. If the file has changed since the original selection, its size and last-modified time are not sufficient proof of identity; verify the checksum or ask the user to select the original file again.
+
+## Cancellation and deletion are different
+
+Cancelling an upload should stop further transfer and request cleanup of incomplete parts. Deleting an already available file is a separate authorised domain operation with retention and audit implications. If cancellation races with finalisation, the server decides which transition won and returns the canonical status. The UI should not report deletion when it only aborted the browser requests.
+
+For a folder browser, file metadata and binary content have different cache and permission boundaries. Re-check access on download and mutation. Signed URLs should be short-lived and scoped to one object and operation. Never expose a long-lived storage credential in the client bundle.
 
 ## Interview exercise
 

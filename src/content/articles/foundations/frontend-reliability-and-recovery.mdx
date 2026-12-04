@@ -8,7 +8,12 @@ minutes: 18
 tags: ['reliability', 'errors']
 searchTerms: ['frontend reliability and recovery', 'reliability', 'errors']
 prerequisites: ['data-fetching-and-cache-architecture']
-related: []
+related:
+  [
+    'data-fetching-and-cache-architecture',
+    'checkout-and-payment-workflow',
+    'offline-first-application',
+  ]
 featured: true
 ---
 
@@ -33,6 +38,22 @@ For transient reads, stale data may be better than an empty screen if its age is
 Error boundaries can isolate rendering failures, but they do not repair failed data or business operations. Keep drafts recoverable, persist durable workflow identifiers and make retry actions specific. A failed chart should not take down an entire dashboard. A failed optional recommendation should not block checkout.
 
 Instrument failures with route, operation type and correlation identifiers while avoiding sensitive payloads. Observability should help distinguish a product bug from a backend outage or a device-specific failure.
+
+## Make every asynchronous operation observable
+
+Give important operations a correlation ID that survives retries and can be matched with server logs. Record lifecycle events such as started, acknowledged, completed, rejected and timed out. Avoid logging credentials, payment details or raw private content. A useful failure report identifies the operation and state transition without collecting unnecessary user data.
+
+## Use backpressure instead of unlimited concurrency
+
+A frontend can overwhelm a service by starting work faster than it completes. Limit concurrent uploads, search requests, image processing jobs and background refreshes. Coalesce repeated updates when only the latest value matters. Queue user-intended commands when ordering matters, and expose when the queue is delayed. Retrying without bounds can turn a partial outage into a larger one.
+
+## Preserve the distinction between unavailable and invalid
+
+A cached result may remain useful when a refresh fails, but the UI should communicate its age. A failed write should not be represented as a stale read. A permission denial should not be retried like a transient network error. Classify errors at the domain boundary and give the interface enough information to choose a safe recovery action.
+
+## Design recovery before the happy path is finished
+
+For each consequential action, ask what the user sees if the response is lost, the tab closes, the session expires or the device goes offline. Persist only what is needed to resume safely. Use operation identity for retryable commands and server status for ambiguous outcomes. Recovery is part of the workflow, not a generic error page added at the end.
 
 ## Interview exercise
 

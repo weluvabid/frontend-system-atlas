@@ -8,7 +8,7 @@ minutes: 20
 tags: ['canvas', 'whiteboard']
 searchTerms: ['canvas and whiteboard application', 'canvas', 'whiteboard']
 prerequisites: ['collaborative-editor']
-related: []
+related: ['collaborative-editor', 'map-based-application', 'visual-workflow-builder']
 featured: false
 ---
 
@@ -27,6 +27,24 @@ Pointer down, move and up form a gesture. Do not persist every raw pointer event
 ## Collaboration adds ordering and presence
 
 Object edits need stable IDs and a conflict model. Cursor positions are ephemeral presence; shape changes are durable document operations. A disconnected client must reconcile its local operations with the shared document according to the chosen collaboration model.
+
+## Model geometry independently from pixels
+
+Store shapes in document coordinates, not screen coordinates. The viewport transform maps document space to screen space; zooming or panning should not rewrite every object's position. Shapes need stable IDs, geometry, style, z-order and optional grouping. Selection rectangles, drag previews and resize handles are transient interaction state, not committed document mutations.
+
+Pointer movement can produce many events. Keep a transient preview during the gesture and commit one logical command on pointer release. This makes undo predictable and prevents autosave from persisting hundreds of intermediate positions. If collaboration is enabled, define whether a drag is represented as one final move or a stream of presence-like previews followed by a durable operation.
+
+## Spatial indexing becomes important before rendering everything
+
+Hit testing every object on every pointer move becomes expensive as documents grow. A spatial index can narrow candidates to objects near the pointer or visible viewport. Rendering can cull offscreen objects and batch similar primitives. Keep the index derived from the document model and update it as committed geometry changes; do not let it become a second source of truth.
+
+## Accessibility needs an alternate interaction model
+
+A canvas is not inherently navigable to assistive technology. Provide an object list, keyboard selection, property inspector and commands for moving, resizing and ordering objects. Announce meaningful selection changes. Users should not need precise pointer control to perform every operation.
+
+## Persist and recover commands
+
+Represent object creation, deletion, movement and style changes as commands with inverse information. Autosave command batches against a document revision. If a save fails, retain the local document and show its unsaved state. For collaborative whiteboards, operation ordering and conflict rules must be chosen before adding realtime transport; a socket alone does not solve concurrent geometry edits.
 
 ## Interview exercise
 

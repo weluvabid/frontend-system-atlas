@@ -8,7 +8,7 @@ minutes: 18
 tags: ['rendering', 'ssr', 'performance']
 searchTerms: ['rendering and loading architecture', 'rendering', 'ssr', 'performance']
 prerequisites: []
-related: []
+related: ['frontend-reliability-and-recovery', 'enterprise-data-grid', 'map-based-application']
 featured: true
 ---
 
@@ -31,6 +31,24 @@ Avoid hydrating an entire page just because one region needs interaction. Island
 ## Loading is part of the route design
 
 Model navigation pending states, data boundaries, errors and cancellation. A route transition should not leave the previous page interactive with a misleading URL. If a user navigates away, obsolete work should be aborted where possible and late results must not overwrite the new route's state.
+
+## Compare the full cost, not only first paint
+
+Rendering choices move work between build time, server time, network transfer and the user's device. Compare time to useful content, time to interaction, JavaScript execution, server load, cacheability and freshness. Server-rendered HTML can arrive quickly but still wait on hydration before controls work. A client-rendered route may be fast after the application shell is cached but expensive on first visit. No single metric captures the whole experience.
+
+## Treat data dependencies as a graph
+
+A route may need a user identity, a product record and recommendations. Some requests are independent; others depend on an earlier result. Fetch independent data concurrently and avoid waterfalls caused by components discovering their own dependencies too late. At the same time, do not fetch personalised data before the server has established the correct identity and permission context.
+
+Streaming can reveal independent sections as they become ready. It is useful when the page has meaningful partial content, not as a way to disguise a single slow critical dependency. Give each boundary a useful loading state and a local failure path.
+
+## Keep route transitions coherent
+
+When navigation starts, decide whether the old route remains visible, whether it becomes inert and when the URL changes. If the URL changes before the new route is ready, the page should not continue presenting the old content as if it belongs to the new address. Preserve scroll and focus intentionally. Cancel route-scoped work when possible and reject late responses from previous route identities.
+
+## Hydration and islands have coordination costs
+
+Partial hydration reduces client JavaScript, but separate islands can still need shared state. If two interactive regions independently fetch and mutate the same entity, the page has recreated a consistency problem across island boundaries. Pass serialisable initial data where appropriate, define a shared client boundary when coordination is required, and avoid hydrating static content merely to reuse a component.
 
 ## Interview exercise
 

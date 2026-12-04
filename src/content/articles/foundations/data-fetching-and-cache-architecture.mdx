@@ -8,7 +8,7 @@ minutes: 22
 tags: ['data-fetching', 'caching']
 searchTerms: ['data fetching and cache architecture', 'data-fetching', 'caching']
 prerequisites: ['frontend-state-ownership']
-related: []
+related: ['frontend-state-ownership', 'search-and-autocomplete', 'analytics-dashboard']
 featured: true
 ---
 
@@ -35,6 +35,26 @@ An optimistic mutation should retain enough previous state to roll back, identif
 ## Identity transitions are cache boundaries
 
 On logout or account switch, private cached data must not remain visible to the next identity. Clear or partition caches, abort requests from the old session and ignore late responses that belong to the previous identity. This is both a correctness and privacy requirement.
+
+## Model a query as a lifecycle
+
+A query moves through more than loading and success. It may be idle, pending, successful with fresh data, successful with stale data, refreshing, failed with no data, or failed while retaining a previous result. These states affect whether the UI can remain useful during a refresh. A background refetch should not necessarily replace a populated page with a full-screen spinner.
+
+Cancellation is not the same as ignoring a response. Abort a request when the underlying work can be stopped, but still protect the state commit with request identity. Some transports or server operations may continue after the browser aborts. A late response must not overwrite a newer query merely because cancellation was attempted.
+
+## Design invalidation around dependencies
+
+A mutation may affect several views: a task rename changes the task detail, project list, search result and activity feed. Maintain a clear relationship between entities and query projections. Invalidation can be broad and simple, or precise and efficient. Broad invalidation is often the safer starting point; precise cache patching should be introduced when refetch cost or latency justifies the extra dependency logic.
+
+If a mutation updates an entity while a list query is in flight, decide how the response is reconciled. A stale list response must not resurrect deleted data or overwrite a newer optimistic value. Versioned entities, mutation timestamps or query generations can help, but the chosen mechanism must match the server contract.
+
+## Avoid accidental request storms
+
+Mounting several components that need the same data should usually share a request. Changing a filter rapidly should cancel or supersede obsolete requests. Retrying every failed widget independently can amplify an outage. Use bounded concurrency, exponential backoff with jitter for retryable operations, and a policy that stops retrying when the user leaves or the request is no longer relevant.
+
+## Keep cache policy observable
+
+For important data, expose enough metadata to reason about freshness: fetched time, server revision, ETag or domain version. Conditional requests can reduce transfer while still checking whether a representation changed. Cache invalidation should be testable as behaviour: after a mutation, which views are allowed to remain stale, and for how long?
 
 ## Interview exercise
 

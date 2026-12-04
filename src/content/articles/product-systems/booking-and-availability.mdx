@@ -8,7 +8,12 @@ minutes: 20
 tags: ['booking', 'concurrency']
 searchTerms: ['booking and availability system', 'booking', 'concurrency']
 prerequisites: ['frontend-reliability-and-recovery']
-related: []
+related:
+  [
+    'checkout-and-payment-workflow',
+    'frontend-reliability-and-recovery',
+    'data-fetching-and-cache-architecture',
+  ]
 featured: true
 ---
 
@@ -39,6 +44,34 @@ A countdown should use the server's expiry timestamp and a measured server/clien
 A conflict response means the requested capacity is no longer available. Preserve the dates and guest details, refresh the alternatives and ask the user to choose again. A timeout means the result is unknown. Query the hold or booking operation by its idempotency key before submitting another request. Treating both cases as “try again” can create duplicate reservations or frustrate users.
 
 For high-contention inventory, the availability projection may be stale almost immediately. That is acceptable if the UI describes it as availability to check, and the reservation command is authoritative. If the business requires a guaranteed slot before payment, the hold must be created before the payment step and its expiry policy must account for payment latency.
+
+## Availability is a projection, not a promise
+
+A calendar often displays a cached or aggregated view of availability. That view can become stale as soon as another customer books, cancels or changes a reservation. The UI must distinguish browsing availability from holding inventory. Unless the server has created a reservation hold with an expiry, selecting a slot does not reserve it.
+
+Model the slot's identity using the resource, service or inventory unit, start and end instants, and any capacity dimensions. Store timestamps with explicit timezone semantics. A local date such as `2026-12-04` is not an instant, and daylight-saving transitions can make a local time ambiguous or nonexistent. The product must decide whether a booking follows the venue's timezone or the user's timezone; display can be localised, but the booking contract must be unambiguous.
+
+## Make the reservation command authoritative
+
+A safe flow is: fetch candidate availability, let the user choose, submit a reservation command with an idempotency key, then render the server's confirmed result. The server performs the capacity check and reservation atomically. The browser cannot prevent two people from selecting the same final slot, and disabling a button only prevents duplicate clicks in one UI instance.
+
+If the business supports temporary holds, the server returns a hold ID and expiry. The client displays the remaining time based on server-provided expiry and periodically reconciles it; a local countdown is presentation, not authority. When the hold expires, the server rejects confirmation even if the browser timer is behind.
+
+## Recover from an unknown outcome
+
+The most awkward case is a request that reaches the server but whose response never reaches the browser. The user sees a timeout, but the booking may exist. Retrying with a new command can create a duplicate. Reuse the same idempotency key and provide an operation-status or booking lookup path. If the operation is still processing, show a pending state rather than inviting another submission.
+
+If a selected slot becomes unavailable, preserve the user's other details and return the user to a useful choice. Offer nearby times or alternatives only if the product can establish that they satisfy the same constraints. Do not silently move a booking to a different time.
+
+## Separate calendar navigation from booking state
+
+The visible month, selected date, filters and timezone are view state. The chosen resource, attendee details and reservation hold belong to the booking workflow. Navigating to another month should not accidentally erase a partially completed booking. Conversely, restoring a stale booking draft should not imply that its availability is still valid.
+
+For calendars with many resources, query availability by visible date range and resource filters. Use bounded windows and cancellation when the user navigates quickly. Avoid fetching a year of fine-grained slots just because the calendar can display it. Cache coarse availability cautiously and revalidate before a consequential action.
+
+## Interview boundary
+
+The key architectural boundary is between a read model that helps users choose and a write command that commits scarce inventory. Explain what happens when two clients race, the network fails after submission, a hold expires in another tab, or the venue changes its timezone configuration. Those cases reveal whether the design treats availability as a visual label or as a consistency problem.
 
 ## Interview exercise
 

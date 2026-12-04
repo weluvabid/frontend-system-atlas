@@ -8,7 +8,7 @@ minutes: 16
 tags: ['requirements', 'estimation']
 searchTerms: ['requirements and capacity estimation', 'requirements', 'estimation']
 prerequisites: ['decomposing-frontend-systems']
-related: []
+related: ['decomposing-frontend-systems', 'analytics-dashboard', 'enterprise-data-grid']
 featured: true
 ---
 
@@ -37,6 +37,22 @@ Do not optimise every dimension simultaneously. Identify the bottleneck that wou
 ## Make uncertainty visible
 
 Separate known requirements from assumptions. If the interviewer has not specified data freshness, ask. If there is no answer, choose a reasonable default and explain how the design changes under a stricter requirement. A good estimate is a working hypothesis, not a claim about production traffic.
+
+## Estimate from user actions to system work
+
+Start with a representative user journey and count the work it creates. Opening a dashboard may issue one request per widget, or one aggregated request. Typing into search may create one request per settled query. Scrolling a feed may fetch one cursor page at a time. This reveals request fan-out, concurrency and payload shape more directly than starting with a global traffic number.
+
+For a rough payload estimate, multiply record count by the fields actually needed by the screen, then account for JSON overhead and compression. For rendering, estimate visible rows and columns, not total records. For realtime, estimate active subscriptions and update frequency, then ask whether every client needs every event. The point is to discover whether the browser, network, API or data service is likely to become the constraint.
+
+## Separate steady state from bursts
+
+A dashboard with 500 active users may be cheap at rest and expensive when everyone changes a date filter at 9 AM. A bulk upload may create a short burst of concurrent transfers. A reconnect after an outage can cause many clients to request missed events at once. Consider burst behaviour and apply debouncing, batching, jitter, backpressure or bounded concurrency where appropriate.
+
+## State the assumption that would change the design
+
+A useful estimate ends with a decision threshold. For example: if the complete dataset fits comfortably in memory and is mostly static, local filtering may be reasonable; if it is tenant-scoped, frequently updated or too large, query the server. If the update rate is low, polling may be simpler than a persistent connection. If a user must see a change within a strict latency budget, push delivery may be justified.
+
+Avoid false precision. Round estimates, show the formula and identify the unknown that matters most. The interviewer can then change that input and you can explain how the design moves.
 
 ## Interview exercise
 

@@ -8,7 +8,7 @@ minutes: 24
 tags: ['collaboration', 'realtime']
 searchTerms: ['collaborative editor', 'collaboration', 'realtime']
 prerequisites: ['client-side-synchronization-engine']
-related: []
+related: ['client-side-synchronization-engine', 'spreadsheet-application', 'messaging-application']
 featured: true
 ---
 
@@ -41,6 +41,34 @@ A server-serialized revision model can be a good starting point when clients are
 The client tracks the last applied revision or causal cursor. On reconnect it asks for operations after that point. If the server has compacted history, it returns a snapshot plus the remaining operations. The client applies them in order and reconciles its pending local operations. A checksum or revision boundary can help detect a corrupted or incomplete local projection.
 
 Undo in a collaborative editor is usually a new inverse operation, not a rewind of the entire shared document. It should target the user's own prior change where possible and account for subsequent remote edits.
+
+## Pick a collaboration model from the editing semantics
+
+A collaborative editor needs a concurrency model before it needs a socket. For structured records with occasional concurrent edits, optimistic concurrency with revisions and conflict UI may be enough. For simultaneous text editing, operational transformation (OT) or a CRDT may be appropriate. These approaches solve different problems and impose different data and operational costs.
+
+OT transforms operations against concurrent operations while preserving the intended effect under a defined ordering model. A CRDT uses data structures and merge rules designed to converge when replicas receive updates in different orders. Neither automatically solves product semantics, permissions, rich-text formatting, schema migration or undo behaviour. Choose based on the document model, expected concurrency, offline requirements and available implementation maturity.
+
+## Separate document state from presence
+
+Document operations are durable and must be recoverable. Presence is ephemeral: cursor position, selection and typing indicators can be throttled, dropped and expired. Sending presence through the same durable log as every text operation creates unnecessary storage and fan-out. Conversely, treating document operations as disposable socket messages risks data loss on disconnect.
+
+The server should authenticate the connection, authorise access to the document and validate every operation. A room ID is not an access-control check. Revalidate permissions when membership changes and close or downgrade subscriptions when access is revoked.
+
+## Establish a recoverable session
+
+A client joins with a document ID and its last known server version or operation cursor. The server returns a snapshot plus the operations after that snapshot, or a fresh snapshot when the cursor is too old. The client applies updates in the model layer and derives the rendered document. If a gap or invalid operation is detected, stop applying speculative state and resynchronise rather than trying to guess the missing history.
+
+Persist local unsent operations so a tab crash does not erase recent work. On reconnect, submit them with stable operation identities and let the collaboration protocol reconcile them. The UI should distinguish local pending changes from server-acknowledged changes when that distinction matters to user trust.
+
+## Undo is not simply reverse the last global operation
+
+In a shared document, another person's operation may occur between the user's action and their undo. Undo should generally reverse the local user's intent against the current document, not rewind the entire shared history. This requires operation-aware inverse behaviour and careful handling when the original content has since changed or been deleted.
+
+Rich text adds structural complexity: marks, embeds, block boundaries, comments and selections all need stable identities or transformation rules. A plain-text collaboration engine is not automatically a rich-text editor engine. Keep the document schema explicit and versioned so clients with different releases can reject or migrate unsupported operations safely.
+
+## Protect responsiveness
+
+Large documents need incremental rendering, bounded history and possibly worker-based transformation or indexing. Do not let a burst of remote operations block typing. Batch visual updates while preserving operation order, and avoid sending the entire document after each keystroke. Measure local input latency separately from remote convergence time; users care that typing remains immediate even when another participant's changes arrive slightly later.
 
 ## Interview exercise
 

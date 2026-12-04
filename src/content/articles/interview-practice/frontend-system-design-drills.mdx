@@ -8,7 +8,8 @@ minutes: 20
 tags: ['interview', 'practice']
 searchTerms: ['frontend system-design drills', 'interview', 'practice']
 prerequisites: ['frontend-system-design-interview-method']
-related: []
+related:
+  ['frontend-system-design-interview-method', 'enterprise-data-grid', 'offline-first-application']
 featured: true
 ---
 
@@ -39,3 +40,15 @@ Design an analytics dashboard with shared filters and 15 widgets. Then require l
 ## Review your answer
 
 After each drill, check whether you stated assumptions, identified the authoritative data, traced a critical flow, handled an ambiguous failure and justified at least one alternative. Record the missing decision, not just the technology you forgot to mention.
+
+## Vary one constraint at a time
+
+A useful drill changes one input while keeping the product constant: the dataset becomes ten times larger, users can go offline, two users can edit the same record, the organisation switches during a request, or the server can return partial results. Ask which boundary changes, which invariant is threatened and what new failure state appears.
+
+## Review the reasoning, not the diagram's appearance
+
+After each drill, score whether you clarified the requirement, identified the authority, modelled the critical state, traced a realistic operation, handled an ambiguous outcome and explained a trade-off. A beautiful diagram that omits duplicate submission or stale response handling is not a strong design.
+
+## Reconstruct without notes
+
+Return to a system after a gap and redraw it from memory. Then compare your design with the article and note what you omitted. The gaps reveal whether you learned the underlying model or only recognised the original explanation.

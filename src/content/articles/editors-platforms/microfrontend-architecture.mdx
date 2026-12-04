@@ -8,7 +8,12 @@ minutes: 22
 tags: ['microfrontends', 'architecture']
 searchTerms: ['microfrontend architecture', 'microfrontends', 'architecture']
 prerequisites: ['decomposing-frontend-systems']
-related: []
+related:
+  [
+    'plugin-based-frontend-platform',
+    'frontend-platform-and-design-system',
+    'frontend-security-and-permission-boundaries',
+  ]
 featured: true
 ---
 
@@ -39,6 +44,26 @@ Routing needs one owner. Decide whether the shell owns the URL and delegates rou
 A global event bus often becomes an undocumented integration layer. Prefer explicit contracts for the few cross-application events that matter, and include versioned payloads. Do not synchronise every state change across remotes. If two features need the same domain data, decide whether it belongs in a shared service, a backend API or duplicated local projections.
 
 Measure the cost: initial bytes, duplicate dependencies, time to interactive, remote failure rate, deployment rollback frequency and team lead time. If independent deployment does not improve delivery, the runtime complexity is difficult to justify.
+
+## Decide what independence is worth
+
+Microfrontends are useful when teams need meaningful autonomy over ownership, release cadence or technology boundaries. They are not a default solution for a large codebase. If one team coordinates every release and every route, a modular monolith may provide clearer ownership with less runtime complexity.
+
+The independence claim should be tested against reality: can a team deploy without coordinating with the shell? Can it roll back independently? Does it own its route and data contract? Can it be developed locally without the entire production platform? If the answer is no, the architecture may have distributed the code without distributing responsibility.
+
+## Treat integration as a product contract
+
+The shell needs contracts for route ownership, navigation, authentication context, design tokens, telemetry, error handling and shared dependencies. Avoid passing arbitrary framework objects across boundaries. Prefer serialisable inputs and explicit events. Define how a remote is versioned, discovered, loaded and rolled back.
+
+Runtime loading creates failure modes: a remote may be unavailable, incompatible or slow. The shell should have a bounded fallback and should not block unrelated routes. Cache remote assets carefully, but make deployment versioning explicit so the shell does not combine incompatible manifests and bundles.
+
+## Shared dependencies are a trade-off
+
+Sharing a framework runtime can reduce download size but introduces version coordination and singleton constraints. Bundling dependencies independently improves autonomy but increases transfer and memory. Measure actual bundle overlap and upgrade friction before centralising everything. A shared dependency platform can become a release bottleneck if every team must align on one version.
+
+## Observe ownership boundaries
+
+Telemetry should identify which microfrontend owns a route, error or performance span. Correlate shell navigation with remote loading and data requests. Without ownership-aware observability, failures appear as generic shell problems and teams spend time arguing about which boundary broke.
 
 ## Interview exercise
 

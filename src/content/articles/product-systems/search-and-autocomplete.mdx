@@ -8,7 +8,8 @@ minutes: 22
 tags: ['search', 'autocomplete']
 searchTerms: ['search and autocomplete', 'search', 'autocomplete']
 prerequisites: ['data-fetching-and-cache-architecture']
-related: []
+related:
+  ['data-fetching-and-cache-architecture', 'enterprise-data-grid', 'activity-feed-and-timeline']
 featured: true
 ---
 
@@ -41,6 +42,45 @@ The selected suggestion is a different concept from the highlighted suggestion. 
 A browser index is attractive while the corpus is modest and can be shipped efficiently. Measure compressed transfer size, decompressed memory and query latency on low-end devices. Moving retrieval to a worker protects input responsiveness but does not remove memory cost. Moving it to the server reduces client work but adds network latency, service availability and privacy considerations. The right boundary follows the corpus and product requirements, not fashion.
 
 Filters also affect ranking. A query scoped to the current project should not fetch global results and discard most of them in the browser if access control and dataset size require server filtering. Enforce permissions during retrieval; filtering results after they reach the client is not a security boundary.
+
+## Design the request identity before the cache
+
+A search result is a function of more than the text in the input. It may depend on organisation, permissions, locale, filters, sort mode, feature flags and the index version. Build a canonical request identity from every input that can change the result. Omitting one of these values creates cache collisions: a result fetched for one organisation or permission set can appear in another context.
+
+Do not put secrets or raw access tokens in cache keys. Use a stable identity scope and clear or partition private caches when the authenticated principal changes. The server must enforce access control during retrieval; hiding inaccessible results in the browser is too late.
+
+A practical client state separates the user's current input from the last committed request:
+
+```ts
+interface SearchState {
+  input: string;
+  committedQuery: string;
+  requestId: number;
+  status: 'idle' | 'loading' | 'success' | 'error';
+  results: SearchResult[];
+  activeResultId: string | null;
+}
+```
+
+This lets the interface keep showing useful previous results while a new request is pending, provided it labels them as belonging to the previous query. Alternatively, clear results immediately if showing stale matches would be dangerous or confusing. That is a product decision, not a universal rule.
+
+## Choose a retrieval shape
+
+Prefix suggestions, command search and exploratory full-text search have different latency and ranking requirements. Autocomplete often benefits from a small, fast suggestion endpoint with strict result limits. A full search page can support richer filters, pagination and facets. Reusing one oversized endpoint for both can make keystroke interactions pay for data they do not need.
+
+For a server search API, return stable result IDs, a display projection, matched fields or snippets where useful, and an opaque continuation token. Keep ranking explainability in mind: if users ask why a result appeared, the product may need to expose matched fields or filter context. Do not send entire domain records when the suggestion row needs only a title, type and short description.
+
+## Keyboard interaction is part of the contract
+
+The active suggestion and committed selection are separate. Arrow keys move the active option; Enter commits it; Escape closes the popup; Tab follows the page's normal focus order unless the product has a well-justified alternative. When results are replaced, preserve the active option only if its stable ID still exists. Otherwise reset it to a predictable position.
+
+Use the combobox/listbox interaction pattern deliberately. The input retains DOM focus while `aria-activedescendant` identifies the active option. Announce result counts and loading changes without forcing screen readers to re-read the entire list on every character. If a result list is virtualised, ensure the active descendant remains mounted or move the active state before unmounting it.
+
+## Failure and freshness
+
+A timeout should not turn into an empty state. Empty means the query succeeded and found nothing; error means retrieval failed. Keep those states distinct. If stale-while-revalidate is used, make the freshness policy visible where old data could mislead users. A permission change or organisation switch should invalidate the old request generation immediately, not merely wait for the next response to arrive.
+
+Measure input-to-feedback latency separately from full result latency. The input should remain responsive even if ranking is expensive. A worker can move CPU work off the main thread, but it cannot fix a badly sized index or an algorithm with poor complexity. Profile on low-end devices and realistic corpus sizes before deciding that local search is free.
 
 ## Interview exercise
 

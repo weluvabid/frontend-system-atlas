@@ -8,7 +8,7 @@ minutes: 22
 tags: ['synchronization', 'offline']
 searchTerms: ['client-side synchronisation engine', 'synchronization', 'offline']
 prerequisites: ['offline-first-application']
-related: []
+related: ['offline-first-application', 'cross-tab-coordination', 'collaborative-editor']
 featured: true
 ---
 
@@ -27,6 +27,24 @@ Not every operation can run in parallel. Updates to one entity may need ordering
 ## Make reconciliation explicit
 
 An acknowledgement should identify the operation and return the server's canonical revision or representation. If a response is lost, retry the same operation ID. If the server reports a revision conflict, fetch the latest entity and apply the domain's conflict policy. Do not silently retry a rejected operation with a new identity.
+
+## Specify the sync protocol
+
+A sync engine needs a cursor or revision model, an operation identity, retry semantics and a conflict response. Define whether the client pushes operations, pulls changes or does both. A common pattern is to upload a bounded batch of pending operations, receive acknowledgements and then pull remote changes after the last cursor. The server should make retries idempotent and return enough information to advance the local checkpoint safely.
+
+Do not advance the checkpoint before the corresponding changes are durably applied locally. Otherwise a crash can cause the client to believe it has consumed changes that never reached its local database. Apply a page of remote changes and update its cursor in one local transaction where possible.
+
+## Make batches bounded and resumable
+
+A large offline backlog should not become one enormous request. Use bounded batches by operation count or payload size, preserve dependencies between operations and apply backpressure when the server is throttling. A partially accepted batch needs per-operation acknowledgements or a clear atomicity contract. The client must know exactly which operations are safe to retry.
+
+## Handle schema evolution
+
+A client may reconnect after several application releases. Pending operations created by an older version need a supported migration or a clear rejection path. Version operation payloads and keep migrations deterministic. If the server no longer understands an old operation, preserve the user's data and offer a recovery path rather than silently dropping it.
+
+## Sync is not always conflict-free
+
+The server may reject an operation because the entity was deleted, permission changed or a newer revision invalidated the base state. Classify conflicts by domain and expose them to the owning feature. The sync engine transports and tracks operations; it should not invent a universal merge rule for every business entity.
 
 ## Interview exercise
 

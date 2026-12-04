@@ -8,7 +8,8 @@ minutes: 20
 tags: ['frontend-platform', 'design-system']
 searchTerms: ['frontend platform and design system', 'frontend-platform', 'design-system']
 prerequisites: ['decomposing-frontend-systems']
-related: []
+related:
+  ['microfrontend-architecture', 'plugin-based-frontend-platform', 'decomposing-frontend-systems']
 featured: true
 ---
 
@@ -27,6 +28,22 @@ Version packages, define deprecation windows and provide codemods or migration n
 ## Measure adoption by outcomes
 
 Track upgrade lag, duplicated implementations, accessibility regressions, build reliability and developer friction. A component count is not a useful success metric. A platform that teams bypass has failed regardless of how polished its documentation looks.
+
+## Treat the platform as a product for internal users
+
+A frontend platform serves application teams. Its users need discoverability, stable contracts, migration paths, documentation and support. A component library without adoption tooling or release discipline is not a platform. Start by identifying repeated work across teams and the constraints that should be standardised, then keep product-specific decisions outside the shared layer.
+
+## Define compatibility and release boundaries
+
+Shared packages need semantic versioning or another explicit compatibility policy, automated visual and behavioural tests, changelogs and a deprecation path. Breaking changes should be detectable before application teams upgrade. Avoid making every package depend on one enormous shared runtime; a design-system token update should not force an unrelated application to redeploy unless the contract requires it.
+
+## Measure adoption by friction removed
+
+Useful platform measures include time to create a new route or form, duplicated implementations removed, upgrade effort, accessibility regressions and the time required to diagnose a shared-component bug. Download counts alone do not prove that the platform is helping. Provide examples and migration codemods where they reduce repeated manual work.
+
+## Keep escape hatches intentional
+
+A shared component should cover common behaviour without preventing product teams from meeting real needs. Define extension points and ownership boundaries. If every consumer needs a different override, the abstraction may be at the wrong level. If a component exposes every internal detail, it is not a stable contract.
 
 ## Interview exercise
 

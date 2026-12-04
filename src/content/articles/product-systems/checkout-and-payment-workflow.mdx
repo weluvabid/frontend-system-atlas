@@ -8,7 +8,8 @@ minutes: 22
 tags: ['checkout', 'payments', 'workflows']
 searchTerms: ['checkout and payment workflow', 'checkout', 'payments', 'workflows']
 prerequisites: ['frontend-reliability-and-recovery', 'frontend-state-ownership']
-related: []
+related:
+  ['booking-and-availability', 'ecommerce-storefront-and-cart', 'frontend-reliability-and-recovery']
 featured: true
 ---
 
@@ -39,6 +40,34 @@ A useful state model distinguishes `editing`, `submitting`, `action-required`, `
 A payment provider redirect is a navigation signal, not proof of settlement. The user may return before the backend has processed the provider's webhook. Show a processing state and poll or subscribe to the order status. The backend should reconcile provider events idempotently. The frontend should not infer payment success from query parameters or a client-side callback alone.
 
 If the payment is authorised but inventory cannot be committed, the backend owns compensation or manual reconciliation. The UI should report the actual state and provide a support reference rather than inventing a successful order.
+
+## The browser coordinates; it does not commit the transaction
+
+Checkout is a distributed workflow. Payment, inventory, tax, fraud checks and order creation may be owned by different services. The browser can guide the user through those steps, but it cannot make them atomic. A client-side `step = 'complete'` is not evidence that an order exists.
+
+Give the checkout a durable server-side identity. The client can keep transient form state locally, but the server should expose the current workflow status and the identifiers needed to resume. On refresh or device change, load that status rather than trusting a persisted client step. Avoid storing payment credentials or sensitive personal data in local storage; use the payment provider's approved tokenisation flow.
+
+## Model transitions and operation identity
+
+A transition should be an explicit command: validate address, select delivery option, create payment intent, confirm payment or cancel checkout. Each command has a stable idempotency key and a server-defined outcome. The response should distinguish rejected, accepted, processing and unknown states where the operation is asynchronous.
+
+The payment provider may confirm a payment while the browser loses its connection. The frontend should query the order or payment status, not submit a second charge. Webhooks and backend reconciliation establish the durable result; the browser can poll or subscribe for updates. A client redirect from a payment provider is a navigation event, not authoritative proof of payment.
+
+## Handle partial completion
+
+Inventory may be reserved before payment, payment may succeed before order finalisation, or an address may become invalid during the flow. The backend needs explicit expiry and compensation rules. The frontend should represent those outcomes without inventing certainty: payment processing, reservation expired, order confirmation pending, or action required are different states.
+
+If payment succeeds but inventory cannot be committed, the product needs a business recovery path such as refund or alternative fulfilment. The UI should explain the resulting state and avoid inviting the user to pay again. If a payment attempt fails definitively, allow a new attempt with a new payment operation while retaining the checkout identity.
+
+## Make re-entry a first-class path
+
+Users close tabs, return from bank authentication, switch devices and revisit old links. A checkout route should be able to reconstruct the workflow from a server-issued checkout ID and authenticated or scoped access. Expired sessions should lead to a safe restart with a summary of what can be retained. Never infer that an old URL grants access to another user's order.
+
+The progress indicator is derived from the workflow state. It should not be the source of truth. Back navigation should be defined per transition: editing a delivery address may be safe, but changing the cart after a payment intent exists may require recalculation or cancellation.
+
+## Test the dangerous edges
+
+Exercise duplicate submit, lost response, provider redirect interruption, browser refresh during processing, expired inventory reservation, changed price, account switch and webhook delay. Use a network proxy or deterministic fake provider to simulate response loss after the server commits. This catches the class of bug that a happy-path component test cannot find.
 
 ## Interview exercise
 
