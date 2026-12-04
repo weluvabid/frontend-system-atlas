@@ -32,62 +32,40 @@ A collaborative editor is not solved by broadcasting keystrokes. Multiple users 
   ]}
 />
 
-## Choose the collaboration model
+## Choose the collaboration model from editing semantics
 
-Operational transformation and CRDTs solve related but different problems. OT transforms concurrent operations against a shared ordering model. CRDTs define data structures whose concurrent operations can converge under specified conditions. Neither is a drop-in checkbox. The document model, offline requirements, server authority, history needs and expected scale influence the choice.
+A collaboration model is a consequence of the document and offline requirements, not a transport choice. For structured records with occasional concurrent edits, optimistic concurrency against a server revision may be enough. A server-serialized operation log can work when clients are usually online and stale operations can be transformed or rejected with a conflict UI.
 
-For a simpler editor, a server-serialized operation log may be enough: clients submit operations against a revision, the server orders them and broadcasts accepted operations. This works when clients can tolerate server mediation and conflicts can be retried. True concurrent offline editing requires a stronger merge model.
+Operational transformation (OT) transforms concurrent operations against a defined ordering model. A CRDT uses data structures and merge rules designed to converge when replicas receive updates in different orders. Neither automatically solves rich-text formatting, permissions, schema migration, undo or product-specific conflict semantics. Evaluate the model against the actual document structure and expected concurrency before choosing one.
 
-## Keep identity and revision explicit
+## Give operations identity and revision
 
-Each operation needs an author/client identity and unique operation ID. A document revision or causal position lets clients detect gaps. On reconnect, request missing operations from the last known cursor or reload a snapshot plus subsequent operations. Deduplicate by operation identity.
+Each operation needs a stable ID, author/client identity and the revision or causal position it was based on. The server validates and orders accepted operations, then returns an authoritative revision or cursor. Deduplicate by operation ID; never rely on timestamps to order edits.
 
-Presence is not document truth. Cursor positions and typing indicators are ephemeral, lossy signals; they should expire and must not block editing. Persist document changes separately from presence events.
-
-## Manage the local projection
-
-The editor renders a local projection of confirmed and pending operations. When remote operations arrive, transform or merge them according to the chosen model, update selection positions and avoid losing local intent. Large documents may need incremental parsing, rendering and history compaction.
-
-## Decide what is actually collaborative
-
-Not every part of an editor needs the same consistency model. Document content may require convergence. Selection, cursor position and typing status are ephemeral. Comments may be durable records attached to document ranges. Permissions and document ownership remain server-authoritative. Keeping these concerns separate prevents a high-frequency presence channel from becoming coupled to durable document persistence.
-
-A server-serialized revision model can be a good starting point when clients are usually online. Each client submits an operation against a known revision; the server orders accepted operations and returns the new revision. A stale operation can be transformed or rejected according to the document model. If offline concurrent editing is a hard requirement, evaluate CRDT or OT approaches against the exact data structure and merge semantics rather than selecting one by name.
-
-## Recovery after a missed update
-
-The client tracks the last applied revision or causal cursor. On reconnect it asks for operations after that point. If the server has compacted history, it returns a snapshot plus the remaining operations. The client applies them in order and reconciles its pending local operations. A checksum or revision boundary can help detect a corrupted or incomplete local projection.
-
-Undo in a collaborative editor is usually a new inverse operation, not a rewind of the entire shared document. It should target the user's own prior change where possible and account for subsequent remote edits.
-
-## Pick a collaboration model from the editing semantics
-
-A collaborative editor needs a concurrency model before it needs a socket. For structured records with occasional concurrent edits, optimistic concurrency with revisions and conflict UI may be enough. For simultaneous text editing, operational transformation (OT) or a CRDT may be appropriate. These approaches solve different problems and impose different data and operational costs.
-
-OT transforms operations against concurrent operations while preserving the intended effect under a defined ordering model. A CRDT uses data structures and merge rules designed to converge when replicas receive updates in different orders. Neither automatically solves product semantics, permissions, rich-text formatting, schema migration or undo behaviour. Choose based on the document model, expected concurrency, offline requirements and available implementation maturity.
+The local editor is a projection of confirmed state plus pending local operations. Remote operations must be merged or transformed according to the chosen model without losing local intent. Keep selection positions aligned as document structure changes. For large documents, parse, transform and render incrementally rather than rebuilding the entire document after every operation.
 
 ## Separate document state from presence
 
-Document operations are durable and must be recoverable. Presence is ephemeral: cursor position, selection and typing indicators can be throttled, dropped and expired. Sending presence through the same durable log as every text operation creates unnecessary storage and fan-out. Conversely, treating document operations as disposable socket messages risks data loss on disconnect.
+Document edits are durable and recoverable. Cursor positions, selections and typing indicators are ephemeral: they can be throttled, dropped and expired. Comments may be durable records anchored to document ranges. Permissions and ownership remain server-authoritative. Keeping these concerns separate prevents a high-frequency presence channel from becoming coupled to document persistence.
 
-The server should authenticate the connection, authorise access to the document and validate every operation. A room ID is not an access-control check. Revalidate permissions when membership changes and close or downgrade subscriptions when access is revoked.
+The server must authenticate the connection, authorise access to the document and validate every operation. A room ID is not an access-control check. Revalidate access when membership changes and close or downgrade subscriptions when permission is revoked.
 
-## Establish a recoverable session
+## Recover missed updates
 
-A client joins with a document ID and its last known server version or operation cursor. The server returns a snapshot plus the operations after that snapshot, or a fresh snapshot when the cursor is too old. The client applies updates in the model layer and derives the rendered document. If a gap or invalid operation is detected, stop applying speculative state and resynchronise rather than trying to guess the missing history.
+A client joins with its last known revision or operation cursor. The server returns the missing operations, or a snapshot followed by operations after that snapshot. If history has been compacted, the snapshot becomes the new base. Apply updates in order and verify that the resulting revision matches the server's boundary; if a gap or invalid operation appears, stop speculative application and resynchronise.
 
-Persist local unsent operations so a tab crash does not erase recent work. On reconnect, submit them with stable operation identities and let the collaboration protocol reconcile them. The UI should distinguish local pending changes from server-acknowledged changes when that distinction matters to user trust.
+Persist unsent local operations so a tab crash does not erase recent work. On reconnect, submit them with their original operation IDs and let the collaboration protocol reconcile them. The UI should distinguish pending local changes from server-acknowledged changes when that distinction affects user trust.
 
-## Undo is not simply reverse the last global operation
+## Make undo local to the user
 
-In a shared document, another person's operation may occur between the user's action and their undo. Undo should generally reverse the local user's intent against the current document, not rewind the entire shared history. This requires operation-aware inverse behaviour and careful handling when the original content has since changed or been deleted.
+Undo in a shared document is usually a new inverse operation, not a rewind of global history. It should reverse the current user's intent against the current document and account for intervening remote edits. The inverse may no longer be valid if the original content was changed or deleted, so define how the editor reports a partial or unavailable undo.
 
-Rich text adds structural complexity: marks, embeds, block boundaries, comments and selections all need stable identities or transformation rules. A plain-text collaboration engine is not automatically a rich-text editor engine. Keep the document schema explicit and versioned so clients with different releases can reject or migrate unsupported operations safely.
+Rich text adds structural complexity: marks, embeds, block boundaries, comments and selections all need stable identities or transformation rules. A plain-text collaboration engine is not automatically a rich-text editor engine. Keep the document schema explicit and versioned so clients can reject or migrate unsupported operations safely.
 
 ## Protect responsiveness
 
-Large documents need incremental rendering, bounded history and possibly worker-based transformation or indexing. Do not let a burst of remote operations block typing. Batch visual updates while preserving operation order, and avoid sending the entire document after each keystroke. Measure local input latency separately from remote convergence time; users care that typing remains immediate even when another participant's changes arrive slightly later.
+Remote operation bursts must not block local typing. Batch visual updates while preserving operation order, and move expensive transformation, indexing or parsing to a worker when profiling justifies it. Bound retained history and compact snapshots deliberately. Measure local input latency separately from remote convergence time: a document can converge correctly and still feel broken if typing stalls.
 
 ## Interview exercise
 
-Two users edit the same paragraph while one is offline for several minutes. Design operation identity, merge strategy, reconnect, cursor presence and document persistence. Explain why a last-write-wins string is insufficient.
+Two users edit the same paragraph while one is offline for several minutes. Design operation identity, merge strategy, reconnect, cursor presence, undo and document persistence. Explain why a last-write-wins string is insufficient.

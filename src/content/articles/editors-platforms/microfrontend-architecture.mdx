@@ -21,49 +21,31 @@ Microfrontends solve an organisational and deployment problem. They are not auto
 
 ## Start with the reason for independence
 
-Ask whether teams need independent deployment, separate release schedules, different technology lifecycles or strong ownership boundaries. If the main problem is code organisation, use modules and explicit feature boundaries first. A monorepo can still support independent builds and ownership without loading multiple applications at runtime.
+Microfrontends solve an organisational and deployment problem; they are not automatically a better way to split a large codebase. Ask whether teams need independent deployment, separate release schedules, different technology lifecycles or strong ownership boundaries. If the main problem is code organisation, use modules and explicit feature boundaries first. A monorepo can still support independent builds without loading multiple applications at runtime.
 
 ## Choose a composition boundary
 
-Composition can happen at build time, server render time or in the browser. Build-time composition keeps one deployable artifact but couples releases. Server composition can preserve independent services while delivering a unified document, but adds orchestration and caching concerns. Runtime composition supports independent deployment but introduces loading, versioning, routing, shared dependency and failure-isolation problems.
+Composition can happen at build time, server-render time or in the browser. Build-time composition produces one deployable artifact but couples releases. Server composition can preserve independently owned services while delivering one document, but adds orchestration and caching concerns. Runtime composition supports independent deployment but introduces loading, versioning, routing, shared dependency and failure-isolation problems.
 
-## Define shared contracts carefully
+The choice should follow the required independence. If coordinated releases are acceptable, build-time composition is usually simpler. Runtime composition is justified only when teams can deploy and roll back independently in practice—not merely because they own different folders.
 
-Authentication, navigation, design tokens, telemetry and cross-app events need stable contracts. Shared dependencies can reduce duplicate bundles but create version coupling. Duplicated dependencies increase payload size but may improve isolation. Neither is universally correct.
+## Define the integration contract
 
-A remote module failing to load should not blank the entire application. Define fallback UI, timeouts, compatibility checks and rollback strategy. Ensure independent deployments do not break shared routes or global state contracts.
+The shell and each remote need explicit contracts for route ownership, navigation, authentication context, design tokens, telemetry, error handling and shared dependencies. Prefer serialisable inputs and versioned events over passing framework objects or arbitrary shell internals. Keep the URL ownership clear: either the shell owns navigation and delegates route segments, or remotes register routes through a defined protocol.
 
-## Make runtime composition observable
+A remote may be unavailable, slow or incompatible. Define bounded loading timeouts, fallback UI, compatibility checks and rollback behaviour. A remote failure should not blank unrelated routes. Use a manifest or registry that records supported versions; avoid fetching an unbounded `latest` remote in a business-critical application.
 
-Independent deployment creates a compatibility matrix. The shell version, remote entry point, shared dependency versions and plugin contracts can change at different times. Define a manifest or registry that records supported versions and health. Pin or roll back a remote when a deployment is incompatible. Avoid fetching an unbounded “latest” remote with no release control in a business-critical application.
+## Keep state ownership local
 
-Routing needs one owner. Decide whether the shell owns the URL and delegates route segments, or whether each microfrontend can register routes through a contract. Define deep-link behaviour, navigation fallbacks and what happens when a remote is unavailable. Shared authentication should expose a stable capability rather than letting each remote inspect shell internals.
+A global event bus often becomes an undocumented integration layer. Share only the cross-application events that have a real consumer, with versioned payloads and clear ownership. Do not synchronise every state change across remotes. If two features need the same domain data, decide whether it belongs in a shared service, backend API or duplicated local projection.
 
-## Avoid accidental distributed state
+## Treat dependencies as an explicit trade-off
 
-A global event bus often becomes an undocumented integration layer. Prefer explicit contracts for the few cross-application events that matter, and include versioned payloads. Do not synchronise every state change across remotes. If two features need the same domain data, decide whether it belongs in a shared service, a backend API or duplicated local projections.
-
-Measure the cost: initial bytes, duplicate dependencies, time to interactive, remote failure rate, deployment rollback frequency and team lead time. If independent deployment does not improve delivery, the runtime complexity is difficult to justify.
-
-## Decide what independence is worth
-
-Microfrontends are useful when teams need meaningful autonomy over ownership, release cadence or technology boundaries. They are not a default solution for a large codebase. If one team coordinates every release and every route, a modular monolith may provide clearer ownership with less runtime complexity.
-
-The independence claim should be tested against reality: can a team deploy without coordinating with the shell? Can it roll back independently? Does it own its route and data contract? Can it be developed locally without the entire production platform? If the answer is no, the architecture may have distributed the code without distributing responsibility.
-
-## Treat integration as a product contract
-
-The shell needs contracts for route ownership, navigation, authentication context, design tokens, telemetry, error handling and shared dependencies. Avoid passing arbitrary framework objects across boundaries. Prefer serialisable inputs and explicit events. Define how a remote is versioned, discovered, loaded and rolled back.
-
-Runtime loading creates failure modes: a remote may be unavailable, incompatible or slow. The shell should have a bounded fallback and should not block unrelated routes. Cache remote assets carefully, but make deployment versioning explicit so the shell does not combine incompatible manifests and bundles.
-
-## Shared dependencies are a trade-off
-
-Sharing a framework runtime can reduce download size but introduces version coordination and singleton constraints. Bundling dependencies independently improves autonomy but increases transfer and memory. Measure actual bundle overlap and upgrade friction before centralising everything. A shared dependency platform can become a release bottleneck if every team must align on one version.
+Sharing a framework runtime can reduce download size but introduces version coordination and singleton constraints. Bundling dependencies independently improves isolation but increases transfer and memory. Measure actual bundle overlap, upgrade friction and runtime failures before centralising everything. A shared dependency platform can become a release bottleneck if every team must align on one version.
 
 ## Observe ownership boundaries
 
-Telemetry should identify which microfrontend owns a route, error or performance span. Correlate shell navigation with remote loading and data requests. Without ownership-aware observability, failures appear as generic shell problems and teams spend time arguing about which boundary broke.
+Telemetry should identify which remote owns a route, error or performance span. Correlate shell navigation with remote loading and data requests. Track initial bytes, duplicate dependencies, remote failure rate, rollback frequency and team lead time. If independent deployment does not improve delivery, the runtime complexity is difficult to justify.
 
 ## Interview exercise
 

@@ -16,34 +16,22 @@ A map interface is driven by the viewport. The data required for one geographic 
 
 ## Make the viewport part of query identity
 
-Represent the visible bounds, zoom level, filters and selected entity explicitly. Debounce or otherwise coalesce rapid viewport changes, cancel obsolete requests and avoid querying on every pointer movement. The backend may return vector tiles, clustered points or bounded feature sets depending on density and interaction needs.
+A map is driven by the visible region, zoom or resolution, active filters and layer selection. Request only data relevant to that context. Debounce or coalesce rapid viewport changes, cancel obsolete requests and avoid querying on every pointer movement. Keep the query identity stable so a slow response for an old viewport cannot replace the current one.
 
-## Separate map rendering from domain state
+At low zoom, individual points may be meaningless. The server can return clusters, vector tiles or aggregated regions; at high zoom it can return individual features. This is a change in data representation, not merely a rendering optimisation. Define what happens when a cluster expands or the visible feature set changes.
 
-The map library owns low-level rendering and gestures. The application owns selected entities, filters, route intent and synchronised list state. A marker click should select a stable entity ID; it should not make a rendered marker object the source of truth. When the selected item is outside the current viewport, the application needs a defined policy for preserving or clearing selection.
+## Separate domain state from map rendering
 
-## Scale the visual layer
+The map library owns low-level rendering and gestures. The application owns selected entity IDs, filters, route intent and synchronised list state. A marker click selects a stable entity; it should not make a rendered marker object the source of truth. A selected entity may move outside the viewport while its details remain open. Decide whether to pin it, fetch it separately or close the detail panel.
 
-Thousands of individual DOM markers are usually expensive. Use clustering, vector tiles, canvas or WebGL as density requires. Keep accessible alternatives such as a result list, keyboard navigation and textual details. Map movement should not unexpectedly steal focus or make the entire application unusable without a pointer.
+Keep geospatial features separate from business entities. Stable feature IDs allow selection and highlighting to survive tile or viewport updates. Coordinate reference systems, antimeridian wrapping and precision belong at a defined geospatial boundary. A bounding box crossing the antimeridian cannot be treated as an ordinary minimum-to-maximum longitude interval. Never mix screen pixels with geographic coordinates in domain state.
 
-## Make the viewport the query boundary
+## Scale the visual layer without losing access
 
-A map can display a huge geographic dataset, but the client should request only data relevant to the current viewport, zoom level and active filters. The query needs a stable representation of bounds, zoom or resolution, layer selection and tenant scope. Debounce or coalesce viewport changes while the user pans, and cancel obsolete requests. Avoid querying on every raw pointer event.
+Thousands of individual DOM markers are usually expensive. Use clustering, vector tiles, canvas or WebGL as density requires. Hit testing and drawing can dominate the main thread, so profile the actual interaction workload before choosing a rendering strategy. Keep the domain model independent of that choice.
 
-At low zoom, individual points may be meaningless. The server can return clusters, vector tiles or aggregated regions; at high zoom it can return individual features. This is a change in data representation, not merely a rendering optimisation. Define how selection behaves when a cluster expands or when the user zooms and the underlying feature set changes.
-
-## Keep geospatial data separate from map rendering
-
-The map renderer should consume a feature model rather than own business entities. Stable feature IDs allow selection, highlighting and detail panels to survive tile or viewport updates. The selected entity may move outside the viewport while its details remain open. Decide whether selection pins the feature, fetches it separately or closes the detail panel.
-
-Coordinate reference systems, antimeridian wrapping and precision matter. A bounding box crossing the antimeridian cannot be treated as a simple minimum-longitude to maximum-longitude interval. Keep coordinate conversion at a defined boundary and avoid mixing screen pixels with geographic coordinates in domain state.
-
-## Manage interaction and rendering cost
-
-Hit testing, clustering and drawing thousands of features can dominate the main thread. Canvas or WebGL may be appropriate for dense layers, while accessible DOM controls remain useful for search results, selected features and keyboard navigation. Provide a non-map way to discover and operate on important entities. The map should not be the only route to information.
-
-When the user pans rapidly, render a useful cached layer while the new viewport loads. Mark stale data if it could mislead, and avoid flicker from clearing the entire layer before the replacement arrives.
+Provide an accessible result list, keyboard navigation and textual details. The map should not be the only way to discover or operate important entities, and map movement should not unexpectedly steal focus. When the user pans rapidly, keep a useful cached layer visible while the next viewport loads; mark stale data when it could mislead instead of clearing the whole layer and causing flicker.
 
 ## Interview exercise
 
-Design a delivery-tracking map with 30,000 moving vehicles, filters and a linked results list. Explain viewport queries, update frequency, clustering, selection consistency and how you avoid re-rendering the entire map for every location update.
+Design a delivery-tracking map with 30,000 moving vehicles, filters and a linked results list. Explain viewport queries, update frequency, clustering, selection consistency, geospatial edge cases and how you avoid re-rendering the entire map for every location update.

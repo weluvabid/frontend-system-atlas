@@ -47,10 +47,6 @@ The editor describes a workflow; an execution service runs it. Execution state s
 
 Large graphs need viewport culling, spatial indexing for hit testing and careful edge rendering. Keyboard alternatives are essential for users who cannot operate a drag-heavy interface.
 
-## Interview exercise
-
-Design a workflow builder with 2,000 nodes, nested groups, undo/redo and live execution status. Explain graph identity, validation, command history, rendering performance and how an execution result maps to a specific workflow version.
-
 ## Validate graphs incrementally, but validate authoritatively
 
 The editor can validate obvious local constraints while the user connects ports: compatible types, required inputs and forbidden self-edges. Full validation may require the complete graph, referenced resources or server-side capabilities. Return structured diagnostics with node and edge IDs so the canvas can focus the relevant object. Validation errors should not be represented only as a global toast.
@@ -64,3 +60,7 @@ A run should reference an immutable workflow version or content hash. If the use
 ## Make command history durable
 
 Commands such as connect, disconnect, move, configure and delete should have stable identities and reversible payloads. Group low-level pointer events into one user operation. If collaboration is added, define how concurrent moves and configuration edits are merged; two users changing the same node configuration may require a conflict rather than last-write-wins. Autosave should persist a versioned graph snapshot or operation log and recover after a failed save without losing the current draft.
+
+## Interview exercise
+
+Design a workflow builder with 2,000 nodes, nested groups, undo/redo and live execution status. Explain graph identity, validation, command history, rendering performance and how an execution result maps to a specific workflow version.

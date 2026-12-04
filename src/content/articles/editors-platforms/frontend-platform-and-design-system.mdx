@@ -17,41 +17,31 @@ A frontend platform is the set of capabilities that helps product teams build an
 
 ## Treat shared capabilities as products
 
-A shared package is not successful because it has many components. It is successful when teams can use it without needing to understand its internals or wait on its maintainers for every change. Define consumers, supported use cases, ownership and service expectations.
+A frontend platform serves application teams. Its users need discoverability, stable contracts, migration paths, documentation and support. A component library alone is not a platform. Start with repeated work across teams and standardise only the parts that benefit from shared ownership.
 
-Design tokens should express semantic intent rather than leak raw palette values. Component APIs should expose supported behaviour, not every internal styling detail. Accessibility expectations belong in component contracts and tests. Documentation should show when and why to use a component, including cases where a primitive is the wrong choice.
+Design tokens should express semantic intent rather than leak raw palette values. Component APIs should expose supported behaviour, not every internal styling detail. Accessibility expectations belong in component contracts and tests. Documentation should explain when and why to use a component, including when a primitive is the wrong choice.
 
 ## Govern change without blocking teams
 
-Version packages, define deprecation windows and provide codemods or migration notes for breaking changes. Use visual regression and contract tests for high-impact components. Avoid central approval for every small change; governance should protect shared contracts while enabling contribution.
+Define package ownership, compatibility policy and release boundaries. Semantic versioning, changelogs, deprecation windows, migration notes and codemods make change predictable. Use visual regression and contract tests for high-impact components, but avoid central approval for every small contribution. Governance should protect shared contracts without making the platform team a release bottleneck.
 
-## Measure adoption by outcomes
+A design-token update should not force unrelated applications to redeploy unless the contract requires it. Keep packages small enough that consumers can adopt capabilities independently; avoid one enormous shared runtime that couples otherwise unrelated teams.
 
-Track upgrade lag, duplicated implementations, accessibility regressions, build reliability and developer friction. A component count is not a useful success metric. A platform that teams bypass has failed regardless of how polished its documentation looks.
+## Measure friction removed
 
-## Treat the platform as a product for internal users
-
-A frontend platform serves application teams. Its users need discoverability, stable contracts, migration paths, documentation and support. A component library without adoption tooling or release discipline is not a platform. Start by identifying repeated work across teams and the constraints that should be standardised, then keep product-specific decisions outside the shared layer.
-
-## Define compatibility and release boundaries
-
-Shared packages need semantic versioning or another explicit compatibility policy, automated visual and behavioural tests, changelogs and a deprecation path. Breaking changes should be detectable before application teams upgrade. Avoid making every package depend on one enormous shared runtime; a design-system token update should not force an unrelated application to redeploy unless the contract requires it.
-
-## Measure adoption by friction removed
-
-Useful platform measures include time to create a new route or form, duplicated implementations removed, upgrade effort, accessibility regressions and the time required to diagnose a shared-component bug. Download counts alone do not prove that the platform is helping. Provide examples and migration codemods where they reduce repeated manual work.
+Useful measures include time to create a route or form, duplicated implementations removed, upgrade effort, accessibility regressions, build reliability and time to diagnose a shared-component bug. Component counts and download totals do not prove adoption. If teams bypass the platform, investigate the missing capability, migration cost or contract friction rather than adding more components by default.
 
 ## Keep escape hatches intentional
 
-A shared component should cover common behaviour without preventing product teams from meeting real needs. Define extension points and ownership boundaries. If every consumer needs a different override, the abstraction may be at the wrong level. If a component exposes every internal detail, it is not a stable contract.
+Shared components should cover common behaviour without blocking legitimate product needs. Define extension points and ownership boundaries. If every consumer needs a different override, the abstraction may be at the wrong level. If the component exposes every internal detail, it is not a stable contract. Prefer a small supported API and let product teams own genuinely product-specific behaviour.
 
-## Choose runtime composition only when deployment independence is real
+## Choose composition based on deployment needs
 
-A shared component package, a monorepo and a runtime-composed microfrontend solve different problems. A package gives compile-time reuse and usually ships with the application. Runtime composition can let teams deploy independently, but it introduces network availability, version compatibility, shared dependency and cross-application failure concerns.
+A package, monorepo and runtime-composed microfrontend solve different problems. A package gives compile-time reuse and ships with the application. Build-time composition can preserve team ownership while producing one deployable artifact. Runtime composition can support independent deployment, but adds network availability, version compatibility, shared dependency and cross-application failure concerns.
 
-Define the host contract before selecting a mechanism: route ownership, authentication context, design tokens, event contracts, error isolation, telemetry and version negotiation. Avoid a global event bus that becomes an undocumented shared database. Prefer narrow, versioned messages and explicit ownership of state. If a remote module is unavailable, decide whether the route fails closed, shows a fallback or can continue with a cached compatible version.
+Define the host contract before selecting a mechanism: route ownership, authentication context, design tokens, event contracts, error isolation, telemetry and version negotiation. Avoid a global event bus that becomes an undocumented shared database. Prefer narrow, versioned messages and explicit state ownership. If a remote module is unavailable, decide whether its route fails closed, shows a fallback or can continue with a cached compatible version.
 
-Do not choose module federation merely because teams are separate. If coordinated releases are acceptable, build-time composition is often simpler and more reliable. Runtime independence is valuable only when the organisation can operate the resulting distributed frontend system.
+Do not choose module federation merely because teams are separate. If coordinated releases are acceptable, build-time composition is often simpler. Runtime independence is valuable only when teams can actually deploy, observe and roll back their part without coordinating every change.
 
 ## Interview exercise
 

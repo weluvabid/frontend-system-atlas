@@ -79,7 +79,7 @@ type Selection =
   | { mode: 'allMatching'; queryToken: string; excludedIds: ReadonlySet<string> };
 ```
 
-The query token represents the server-defined result set at a point in time. The server must still re-check permissions and eligibility when the action executes. A selection made yesterday is not authority to modify records that the user can no longer access today. For destructive operations, show the scope in the confirmation step and report partial outcomes per record rather than presenting a misleading all-or-nothing success.
+The query token represents the server-defined result set at a point in time. The server must still re-check permissions and eligibility when the action executes. A selection made yesterday is not authority to modify records that the user can no longer access today. For destructive operations, show the scope in the confirmation step and report partial outcomes per record rather than presenting a misleading all-or-nothing success. Large bulk operations should have an operation ID, expose accepted, rejected and skipped counts, and support polling or streaming progress. A retry after timeout is safe only when the operation is idempotent and the server can report its prior outcome.
 
 ## Treat the grid as several coordinated state machines
 
@@ -92,12 +92,6 @@ For example, a server refresh should update the canonical row snapshot. If a use
 Measure more than DOM node count. A grid can render 40 rows and still be slow because each scroll recalculates expensive cell formatters, recreates thousands of closures, or triggers layout through variable-height measurement. Profile scroll, keyboard navigation, bulk selection and edit commits separately. Keep expensive aggregation on the server or in a worker when it is deterministic and independent of DOM state.
 
 A failed page request should not erase the rows already visible. Keep the previous window while showing a local error and a retry action. A failed mutation should preserve the user's draft and explain whether the server rejected it or whether the outcome is unknown. An unknown outcome is not the same as a definite failure: query the operation status or retry with the same idempotency key before issuing a new command.
-
-## Make query-wide selection and bulk commands explicit
-
-For “select all matching”, store the query identity plus an exclusion set, not every row ID currently loaded. The server should receive a stable selection token or query descriptor and re-evaluate membership and permissions when the command executes. If the underlying query changes, the selection must either be cleared or visibly bound to the old query revision.
-
-Bulk operations are long-running commands when the selection is large. Give them an operation ID, expose accepted, rejected and skipped counts, and support polling or streaming progress. Partial success must be represented per record or by a downloadable result set. Retrying the whole batch after a timeout is unsafe unless the operation is idempotent and the server can report its prior outcome.
 
 ## Interview exercise
 
