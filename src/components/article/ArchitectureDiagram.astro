@@ -76,94 +76,96 @@ const legendEdges = annotatedEdges.filter(
 ---
 
 <figure class="architecture-diagram">
-  <svg
-    viewBox={`0 0 ${width} ${height}`}
-    role="img"
-    aria-labelledby={`${diagramId}-title`}
-    xmlns="http://www.w3.org/2000/svg"
-  >
-    <title id={`${diagramId}-title`}>{title}</title>
-    <defs>
-      <marker
-        id={`${diagramId}-arrow`}
-        markerWidth="8"
-        markerHeight="8"
-        refX="6"
-        refY="3"
-        orient="auto"
-        markerUnits="strokeWidth"
-      >
-        <path d="M0,0 L0,6 L7,3 z" fill="currentColor"></path>
-      </marker>
-    </defs>
-    <g class="diagram-edges" fill="none" stroke="currentColor" stroke-width="1.6">
-      {
-        annotatedEdges.map(({ edge, number, geometry }) => {
-          if (!geometry) return null;
-          return (
-            <g>
-              <path
-                d={geometry.path}
-                marker-end={`url(#${diagramId}-arrow)`}
-                stroke-dasharray={edge.dashed ? '5 5' : undefined}
-              />
-              {edge.label && geometry.inlineLabel && (
-                <g
-                  class="diagram-edge-inline-label"
-                  transform={`translate(${geometry.labelX} ${geometry.labelY - 14})`}
-                >
-                  <rect
-                    x={-(edge.label.length * 3.5 + 10)}
-                    y="-10"
-                    width={edge.label.length * 7 + 20}
-                    height="20"
-                    rx="6"
-                  />
-                  <text y="4" text-anchor="middle">
-                    {edge.label}
-                  </text>
-                </g>
-              )}
-              {edge.label && !geometry.inlineLabel && (
-                <g class="diagram-edge-number-group">
-                  <path
-                    class="diagram-edge-number-guide"
-                    d={`M ${geometry.labelX} ${geometry.labelY + 3} V ${geometry.labelY + 10}`}
-                  />
+  <div class="diagram-canvas">
+    <svg
+      viewBox={`0 0 ${width} ${height}`}
+      role="img"
+      aria-labelledby={`${diagramId}-title`}
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      <title id={`${diagramId}-title`}>{title}</title>
+      <defs>
+        <marker
+          id={`${diagramId}-arrow`}
+          markerWidth="8"
+          markerHeight="8"
+          refX="6"
+          refY="3"
+          orient="auto"
+          markerUnits="strokeWidth"
+        >
+          <path d="M0,0 L0,6 L7,3 z" fill="currentColor"></path>
+        </marker>
+      </defs>
+      <g class="diagram-edges" fill="none" stroke="currentColor" stroke-width="1.6">
+        {
+          annotatedEdges.map(({ edge, number, geometry }) => {
+            if (!geometry) return null;
+            return (
+              <g>
+                <path
+                  d={geometry.path}
+                  marker-end={`url(#${diagramId}-arrow)`}
+                  stroke-dasharray={edge.dashed ? '5 5' : undefined}
+                />
+                {edge.label && geometry.inlineLabel && (
                   <g
-                    class="diagram-edge-number"
-                    transform={`translate(${geometry.labelX} ${geometry.labelY + 22})`}
+                    class="diagram-edge-inline-label"
+                    transform={`translate(${geometry.labelX} ${geometry.labelY - 14})`}
                   >
-                    <circle r="11" />
+                    <rect
+                      x={-(edge.label.length * 3.5 + 10)}
+                      y="-10"
+                      width={edge.label.length * 7 + 20}
+                      height="20"
+                      rx="6"
+                    />
                     <text y="4" text-anchor="middle">
-                      {number}
+                      {edge.label}
                     </text>
                   </g>
-                </g>
+                )}
+                {edge.label && !geometry.inlineLabel && (
+                  <g class="diagram-edge-number-group">
+                    <path
+                      class="diagram-edge-number-guide"
+                      d={`M ${geometry.labelX} ${geometry.labelY + 3} V ${geometry.labelY + 10}`}
+                    />
+                    <g
+                      class="diagram-edge-number"
+                      transform={`translate(${geometry.labelX} ${geometry.labelY + 22})`}
+                    >
+                      <circle r="11" />
+                      <text y="4" text-anchor="middle">
+                        {number}
+                      </text>
+                    </g>
+                  </g>
+                )}
+              </g>
+            );
+          })
+        }
+      </g>
+      <g class="diagram-nodes">
+        {
+          nodes.map((node) => (
+            <g transform={`translate(${node.x} ${node.y})`}>
+              <rect width={nodeWidth} height={nodeHeight} rx="12" />
+              <text x={nodeWidth / 2} y="34" text-anchor="middle" class="diagram-node-title">
+                {node.title}
+              </text>
+              {node.detail && (
+                <text x={nodeWidth / 2} y="57" text-anchor="middle" class="diagram-node-detail">
+                  {node.detail}
+                </text>
               )}
             </g>
-          );
-        })
-      }
-    </g>
-    <g class="diagram-nodes">
-      {
-        nodes.map((node) => (
-          <g transform={`translate(${node.x} ${node.y})`}>
-            <rect width={nodeWidth} height={nodeHeight} rx="12" />
-            <text x={nodeWidth / 2} y="34" text-anchor="middle" class="diagram-node-title">
-              {node.title}
-            </text>
-            {node.detail && (
-              <text x={nodeWidth / 2} y="57" text-anchor="middle" class="diagram-node-detail">
-                {node.detail}
-              </text>
-            )}
-          </g>
-        ))
-      }
-    </g>
-  </svg>
+          ))
+        }
+      </g>
+    </svg>
+  </div>
   {
     legendEdges.length > 0 && (
       <ol class="diagram-edge-legend" aria-label="Connector descriptions">
@@ -233,7 +235,7 @@ const legendEdges = annotatedEdges.filter(
     display: flex;
     flex-wrap: wrap;
     gap: 0.5rem 1rem;
-    margin: 0;
+    margin: 1rem 0 0;
     padding: 0 1rem 1rem;
     list-style: none;
   }
@@ -286,12 +288,12 @@ const legendEdges = annotatedEdges.filter(
   }
 
   @media (max-width: 560px) {
-    svg {
-      min-width: 620px;
+    .diagram-canvas {
+      overflow-x: auto;
     }
 
-    .architecture-diagram {
-      overflow-x: auto;
+    svg {
+      min-width: 620px;
     }
   }
 </style>
