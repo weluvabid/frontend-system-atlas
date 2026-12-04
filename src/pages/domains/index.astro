@@ -1,0 +1,70 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '@layouts/BaseLayout.astro';
+import { Card, Badge } from '@weluvabid/iris/components';
+import { domains } from '@data/domains';
+import { assertValidArticleGraph } from '@lib/content';
+import { withBase } from '@lib/atlas';
+
+const entries = await getCollection('articles');
+const articles = assertValidArticleGraph(entries);
+const counts = new Map(
+  domains.map((domain) => [
+    domain.id,
+    articles.filter((article) => article.domain === domain.id).length,
+  ]),
+);
+---
+
+<BaseLayout
+  title="Domains — Frontend System Atlas"
+  description="Explore the five areas of frontend system design in Frontend System Atlas."
+>
+  <header class="mb-10 max-w-3xl">
+    <p class="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">The map</p>
+    <h1 class="mt-3 text-4xl font-semibold tracking-tight">Explore the areas</h1>
+    <p class="mt-4 text-base leading-8 text-muted-foreground">
+      Design studies covering architecture foundations, product systems, realtime and offline
+      behaviour, editors, platforms and interview practice.
+    </p>
+  </header>
+  <div
+    class="grid items-stretch gap-3 sm:grid-cols-2"
+    data-keyboard-navigation="primary"
+    role="group"
+    aria-label="Numbered domain cards"
+  >
+    {
+      domains.map((domain, index) => (
+        <a
+          href={withBase(`/domains/${domain.id}/`)}
+          data-card-navigation
+          class="block h-full rounded-2xl no-underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+        >
+          <Card.Root class="h-full rounded-2xl border border-border transition-colors hover:ring-ring/50 [--card-spacing:--spacing(5)]">
+            <Card.Header class="flex h-full flex-col">
+              <div class="mb-3 flex items-center justify-between gap-2">
+                <span class="text-xs tabular-nums text-muted-foreground">
+                  {String(index + 1).padStart(2, '0')}
+                </span>
+                <Badge.Badge variant="outline">{counts.get(domain.id) ?? 0} articles</Badge.Badge>
+              </div>
+              <Card.Title>{domain.name}</Card.Title>
+              <Card.Description>{domain.description}</Card.Description>
+              <span
+                data-domain-progress
+                data-article-ids={articles
+                  .filter((article) => article.domain === domain.id)
+                  .map((article) => article.id)
+                  .join(',')}
+                data-progress-loading
+                aria-hidden="true"
+                class="progress-indicator progress-indicator--domain mt-auto block min-h-6 pt-3 text-xs font-medium tabular-nums text-muted-foreground"
+              />
+            </Card.Header>
+          </Card.Root>
+        </a>
+      ))
+    }
+  </div>
+</BaseLayout>

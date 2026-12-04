@@ -1,0 +1,33 @@
+---
+id: 'client-side-synchronization-engine'
+title: 'Client-side synchronisation engine'
+domain: 'realtime-offline'
+summary: 'Design a reusable sync process for local mutations, server revisions, retries and conflict resolution.'
+difficulty: 'advanced'
+minutes: 22
+tags: ['synchronization', 'offline']
+searchTerms: ['client-side synchronisation engine', 'synchronization', 'offline']
+prerequisites: ['offline-first-application']
+related: []
+featured: true
+---
+
+A sync engine is useful when several parts of an application need the same offline and recovery guarantees. It should not become a generic abstraction before the product has a clear synchronisation contract. Start with the operations and invariants that need coordination.
+
+## Represent intent as operations
+
+Store local mutations in a durable outbox. Each operation has a stable ID, entity identity, expected revision where relevant, payload and dependency information. The operation ID supports idempotent retries; the expected revision allows the server to reject stale writes rather than silently overwrite newer state.
+
+An entity snapshot and its pending operations are different things. The UI may render an optimistic projection by applying pending operations over the last confirmed snapshot. When an acknowledgement arrives, update the base snapshot and remove the accepted operation, then recompute the projection. This avoids treating an optimistic value as confirmed truth.
+
+## Schedule work with bounded concurrency
+
+Not every operation can run in parallel. Updates to one entity may need ordering, while uploads for unrelated entities can proceed concurrently. Use per-entity sequencing or dependency edges and a global concurrency limit. Apply backoff with jitter to transient failures; pause on authentication errors and surface permanent validation or conflict errors.
+
+## Make reconciliation explicit
+
+An acknowledgement should identify the operation and return the server's canonical revision or representation. If a response is lost, retry the same operation ID. If the server reports a revision conflict, fetch the latest entity and apply the domain's conflict policy. Do not silently retry a rejected operation with a new identity.
+
+## Interview exercise
+
+A client has 300 queued mutations across 40 records and reconnects. Some operations depend on earlier edits; some are now invalid because permissions changed. Design scheduling, idempotency, retry, conflict handling and progress reporting.

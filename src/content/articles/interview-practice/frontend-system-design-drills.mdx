@@ -1,0 +1,41 @@
+---
+id: 'frontend-system-design-drills'
+title: 'Frontend system-design drills'
+domain: 'interview-practice'
+summary: 'Practise adapting known architectures when requirements change instead of memorising finished designs.'
+difficulty: 'intermediate'
+minutes: 20
+tags: ['interview', 'practice']
+searchTerms: ['frontend system-design drills', 'interview', 'practice']
+prerequisites: ['frontend-system-design-interview-method']
+related: []
+featured: true
+---
+
+Reading a design creates familiarity. Reconstructing it from a blank page tests whether you understand it. Changing one constraint tests whether the reasoning transfers.
+
+Use these drills without opening the related article first. Spend 20–35 minutes on the initial design, then use the change request to expose assumptions.
+
+## Drill: search
+
+Design search across projects, people and documents. Start with a small dataset and browser-side retrieval. Then change the corpus to tens of millions of records, add tenant-specific permissions and require results to update as documents change. Explain which responsibilities move to the server and how cache identity changes.
+
+## Drill: data grid
+
+Design an order grid with sorting, filtering, inline edits and bulk selection. Start with a few thousand rows. Then increase the dataset to several million records and require “select all matching results”. Explain what changes in pagination, selection representation, editing and rendering.
+
+## Drill: messaging
+
+Design direct messaging with optimistic sends and realtime delivery. Then make the network intermittent, add multiple devices and require offline composition. Explain operation identity, ordering, reconnect and duplicate handling.
+
+## Drill: booking
+
+Design a booking calendar with availability search and a confirmation flow. Then make the final slot highly contended and introduce a timeout after reservation submission. Explain holds, idempotency, conflict recovery and what the client can truthfully display.
+
+## Drill: dashboard
+
+Design an analytics dashboard with shared filters and 15 widgets. Then require live updates, exports and slow mobile devices. Explain query ownership, partial loading, backpressure and rendering limits.
+
+## Review your answer
+
+After each drill, check whether you stated assumptions, identified the authoritative data, traced a critical flow, handled an ambiguous failure and justified at least one alternative. Record the missing decision, not just the technology you forgot to mention.

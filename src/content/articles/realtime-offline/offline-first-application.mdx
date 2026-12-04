@@ -1,0 +1,49 @@
+---
+id: 'offline-first-application'
+title: 'Offline-first application'
+domain: 'realtime-offline'
+summary: 'Design local reads and writes, an outbox, synchronisation and conflict handling without pretending the browser is authoritative.'
+difficulty: 'advanced'
+minutes: 24
+tags: ['offline', 'sync']
+searchTerms: ['offline-first application', 'offline', 'sync']
+prerequisites: ['frontend-state-ownership', 'frontend-reliability-and-recovery']
+related: []
+featured: true
+---
+
+Offline-first is not a cache checkbox. It changes where the user can work, how mutations are recorded and what happens when local intent conflicts with newer server state.
+
+## Choose the offline contract
+
+Decide which screens remain useful offline, which data is available locally, and which actions may be queued. Read-only access to recently viewed records is simpler than editing shared documents offline. A payment or booking should not be presented as complete merely because the browser stored an intent locally.
+
+Use a local database such as IndexedDB for structured records and an outbox of pending mutations. Each mutation needs a durable ID, target entity, operation type, payload, creation order and state. The outbox is not a second server; it records intent that still needs authoritative processing.
+
+## Synchronise deliberately
+
+On reconnect, send pending operations with idempotency identifiers. The server should acknowledge accepted operations and return authoritative revisions or conflicts. Do not assume network availability events prove the server is reachable. A request can still fail after the browser reports online.
+
+The sync engine needs bounded concurrency, retry policy, backoff and a way to pause when authentication expires. Preserve ordering for operations that depend on one another. Independent updates can be batched or processed concurrently if the domain allows it.
+
+## Conflicts are domain decisions
+
+Last-write-wins is easy but can destroy user work. It may be acceptable for a preference; it is often wrong for inventory, financial values or collaborative text. Choose a policy per entity: reject and ask the user, merge fields, use version preconditions, or adopt an operation-based model for genuinely collaborative data.
+
+Expose pending, synced, conflict and failed states. The user should be able to understand whether a change is local, accepted or rejected.
+
+## Reconcile local intent with server truth
+
+Suppose an operator edits a record offline, then another operator changes the same record before the first device reconnects. The sync request should include the revision the offline edit was based on. The server can accept it, reject it as stale or apply a domain-specific merge. The client then updates its confirmed snapshot and replays any remaining local operations over it. This is safer than overwriting the local database with the server response, which could erase later offline edits.
+
+A local projection can show pending changes, but the interface must make their status legible. A queued action is not a completed action. If an operation is rejected because permissions changed, keep enough information for the user to understand what was attempted and whether it can be copied or resubmitted under a new identity.
+
+## Storage is a constrained resource
+
+IndexedDB quotas vary by browser and device, and storage can be evicted. Handle quota errors as normal failures. Define what can be discarded, what must be synchronised before eviction and how the user is warned when durable local work cannot be saved. Attachments should use a separate transfer lifecycle; storing a large binary blob and a pending metadata record does not guarantee the upload will finish.
+
+Service workers can cache application assets and support background work, but they do not make arbitrary application state durable or guarantee background sync execution. The app must recover when the browser never runs a scheduled sync event.
+
+## Interview exercise
+
+Design an inspection app used in warehouses with intermittent connectivity. Operators can edit records offline, attach photos and later sync. Explain local schema, outbox ordering, retries, conflict policy, attachment transfer and what happens when a user signs out before synchronisation completes.

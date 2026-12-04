@@ -1,0 +1,39 @@
+---
+id: 'frontend-reliability-and-recovery'
+title: 'Frontend reliability and recovery'
+domain: 'foundations'
+summary: 'Make failures visible, bounded and recoverable across network requests, rendering and user workflows.'
+difficulty: 'foundation'
+minutes: 18
+tags: ['reliability', 'errors']
+searchTerms: ['frontend reliability and recovery', 'reliability', 'errors']
+prerequisites: ['data-fetching-and-cache-architecture']
+related: []
+featured: true
+---
+
+A reliable frontend is not one that never fails. It is one that contains failures, preserves useful work and gives the user an honest next step.
+
+A network request can fail before reaching the server, complete while the response is lost, or succeed while the client is no longer interested in the result. A component can throw during rendering. A session can expire halfway through a workflow. Treating all of these as a generic error toast loses the information needed to recover correctly.
+
+## Classify failures by what is known
+
+Distinguish failures where the operation definitely did not happen from failures where the outcome is unknown. A validation rejection is usually definitive. A timeout after submitting a payment is ambiguous: the server may have completed the operation. Retrying blindly can duplicate the effect.
+
+Use idempotency keys or operation identifiers for consequential commands. When the outcome is unknown, query the operation's status or reload its authoritative representation before offering another submission.
+
+## Bound retries
+
+Retries need a policy: which errors are retryable, how many attempts, what backoff, whether jitter is needed and whether the operation is safe to repeat. Retrying every failed request can amplify an outage. Respect cancellation and avoid retrying work after the user has moved on.
+
+For transient reads, stale data may be better than an empty screen if its age is visible and the user can refresh. For writes, show pending and confirmed states separately. Never imply success before the system has evidence of success.
+
+## Preserve work and isolate damage
+
+Error boundaries can isolate rendering failures, but they do not repair failed data or business operations. Keep drafts recoverable, persist durable workflow identifiers and make retry actions specific. A failed chart should not take down an entire dashboard. A failed optional recommendation should not block checkout.
+
+Instrument failures with route, operation type and correlation identifiers while avoiding sensitive payloads. Observability should help distinguish a product bug from a backend outage or a device-specific failure.
+
+## Interview exercise
+
+A user submits a payment and sees a timeout. Design the UI states and recovery path. Explain what the browser knows, what it does not know, how it checks the operation and why a simple retry button is insufficient.

@@ -1,0 +1,45 @@
+---
+id: 'microfrontend-architecture'
+title: 'Microfrontend architecture'
+domain: 'editors-platforms'
+summary: 'Decide when independent frontend deployment justifies runtime composition and the costs it introduces.'
+difficulty: 'advanced'
+minutes: 22
+tags: ['microfrontends', 'architecture']
+searchTerms: ['microfrontend architecture', 'microfrontends', 'architecture']
+prerequisites: ['decomposing-frontend-systems']
+related: []
+featured: true
+---
+
+Microfrontends solve an organisational and deployment problem. They are not automatically a better way to split a large codebase. If teams can work independently inside a modular monolith, runtime composition may add more failure modes than value.
+
+## Start with the reason for independence
+
+Ask whether teams need independent deployment, separate release schedules, different technology lifecycles or strong ownership boundaries. If the main problem is code organisation, use modules and explicit feature boundaries first. A monorepo can still support independent builds and ownership without loading multiple applications at runtime.
+
+## Choose a composition boundary
+
+Composition can happen at build time, server render time or in the browser. Build-time composition keeps one deployable artifact but couples releases. Server composition can preserve independent services while delivering a unified document, but adds orchestration and caching concerns. Runtime composition supports independent deployment but introduces loading, versioning, routing, shared dependency and failure-isolation problems.
+
+## Define shared contracts carefully
+
+Authentication, navigation, design tokens, telemetry and cross-app events need stable contracts. Shared dependencies can reduce duplicate bundles but create version coupling. Duplicated dependencies increase payload size but may improve isolation. Neither is universally correct.
+
+A remote module failing to load should not blank the entire application. Define fallback UI, timeouts, compatibility checks and rollback strategy. Ensure independent deployments do not break shared routes or global state contracts.
+
+## Make runtime composition observable
+
+Independent deployment creates a compatibility matrix. The shell version, remote entry point, shared dependency versions and plugin contracts can change at different times. Define a manifest or registry that records supported versions and health. Pin or roll back a remote when a deployment is incompatible. Avoid fetching an unbounded “latest” remote with no release control in a business-critical application.
+
+Routing needs one owner. Decide whether the shell owns the URL and delegates route segments, or whether each microfrontend can register routes through a contract. Define deep-link behaviour, navigation fallbacks and what happens when a remote is unavailable. Shared authentication should expose a stable capability rather than letting each remote inspect shell internals.
+
+## Avoid accidental distributed state
+
+A global event bus often becomes an undocumented integration layer. Prefer explicit contracts for the few cross-application events that matter, and include versioned payloads. Do not synchronise every state change across remotes. If two features need the same domain data, decide whether it belongs in a shared service, a backend API or duplicated local projections.
+
+Measure the cost: initial bytes, duplicate dependencies, time to interactive, remote failure rate, deployment rollback frequency and team lead time. If independent deployment does not improve delivery, the runtime complexity is difficult to justify.
+
+## Interview exercise
+
+A company has six frontend teams and wants independent releases. Compare a modular monolith, build-time composition and runtime microfrontends. Choose one based on team boundaries, deployment requirements, bundle cost and operational maturity. Explain how you would migrate incrementally.

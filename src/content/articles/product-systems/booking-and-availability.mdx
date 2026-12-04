@@ -1,0 +1,45 @@
+---
+id: 'booking-and-availability'
+title: 'Booking and availability system'
+domain: 'product-systems'
+summary: 'Design time-slot discovery and reservation flows under concurrent demand and expiring holds.'
+difficulty: 'advanced'
+minutes: 20
+tags: ['booking', 'concurrency']
+searchTerms: ['booking and availability system', 'booking', 'concurrency']
+prerequisites: ['frontend-reliability-and-recovery']
+related: []
+featured: true
+---
+
+Booking interfaces expose a classic consistency problem: the user sees an available slot, but another user may claim it before the first user confirms. The frontend can make availability understandable; it cannot guarantee exclusivity with a cached calendar.
+
+## Separate discovery from reservation
+
+Availability search is a read model. It can be cached briefly and queried by date range, resource and capacity. A reservation is a command that must be validated by the authoritative service. The UI should treat displayed availability as provisional until the server grants a hold or confirms the booking.
+
+If the business uses temporary holds, model the hold ID and expiry explicitly. Show the remaining time based on server-provided expiry, accounting for client clock skew. When the hold expires, the UI must stop implying that the slot is secured and refresh availability.
+
+## Make conflicts a normal state
+
+Two users can select the last slot simultaneously. One succeeds; the other receives a conflict and needs a clear recovery path. Refresh the relevant availability, preserve other form inputs and suggest alternatives. Do not blindly retry a reservation command because a conflict is not a transient network error.
+
+## Keep calendar navigation efficient
+
+Calendar views often request a range of dates. Avoid one request per cell. Fetch a bounded interval, cache by resource and range, and invalidate around a successful booking. For high-demand inventory, the freshness window may be short; for low-demand schedules, longer caching may be acceptable.
+
+## Model the hold as a state transition
+
+The user searches for a date range and sees candidate availability. Selecting a room does not reserve it. The client submits a hold request; the server atomically checks capacity and creates a hold with an expiry. Only after receiving the hold ID should the interface say that the room is temporarily held. Confirmation consumes the hold and creates the booking. Expiry releases capacity even if the browser is closed.
+
+A countdown should use the server's expiry timestamp and a measured server/client time offset where necessary. A local interval is only a display mechanism; it cannot extend a hold. When the countdown reaches zero, refresh the workflow state instead of assuming the booking failed or succeeded.
+
+## Separate conflict from transport failure
+
+A conflict response means the requested capacity is no longer available. Preserve the dates and guest details, refresh the alternatives and ask the user to choose again. A timeout means the result is unknown. Query the hold or booking operation by its idempotency key before submitting another request. Treating both cases as “try again” can create duplicate reservations or frustrate users.
+
+For high-contention inventory, the availability projection may be stale almost immediately. That is acceptable if the UI describes it as availability to check, and the reservation command is authoritative. If the business requires a guaranteed slot before payment, the hold must be created before the payment step and its expiry policy must account for payment latency.
+
+## Interview exercise
+
+Design a hotel booking interface with date search, room selection and a 10-minute hold. Two users compete for the final room. Explain the read/write boundary, hold lifecycle, clock handling, conflict recovery and what the browser should display after a timeout during confirmation.

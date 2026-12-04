@@ -1,0 +1,33 @@
+---
+id: 'visual-workflow-builder'
+title: 'Visual workflow builder'
+domain: 'editors-platforms'
+summary: 'Design a node-and-edge editor with graph validation, interaction state, execution feedback and versioned workflows.'
+difficulty: 'advanced'
+minutes: 22
+tags: ['workflow-builder', 'graphs']
+searchTerms: ['visual workflow builder', 'workflow-builder', 'graphs']
+prerequisites: ['frontend-state-ownership']
+related: []
+featured: true
+---
+
+A visual workflow builder lets users manipulate a graph through a spatial interface. The graph is the domain model; the canvas is one projection of it. Mixing the two creates fragile designs where moving a node accidentally changes workflow semantics.
+
+## Keep the graph independent of the canvas
+
+Represent nodes and edges with stable IDs, typed ports and explicit configuration. Validate that edges connect compatible ports and that required inputs are satisfied. Decide whether cycles are allowed; if they are, define their execution semantics. The canvas stores viewport, selection, drag position and temporary connection state, while the workflow model stores the actual graph.
+
+## Make editing transactional
+
+A drag gesture may produce many pointer events but should usually become one undoable command. Model operations such as add node, connect ports, move selection and update configuration. This gives undo/redo a stable unit and makes autosave or collaboration easier. Validate before committing an operation that would leave the graph invalid.
+
+## Separate design-time from run-time
+
+The editor describes a workflow; an execution service runs it. Execution state should be correlated with a workflow version so results from an older draft do not appear on a newer graph. Show node-level status, logs and errors without making the canvas itself authoritative for execution.
+
+Large graphs need viewport culling, spatial indexing for hit testing and careful edge rendering. Keyboard alternatives are essential for users who cannot operate a drag-heavy interface.
+
+## Interview exercise
+
+Design a workflow builder with 2,000 nodes, nested groups, undo/redo and live execution status. Explain graph identity, validation, command history, rendering performance and how an execution result maps to a specific workflow version.

@@ -1,0 +1,33 @@
+---
+id: 'frontend-platform-and-design-system'
+title: 'Frontend platform and design system'
+domain: 'editors-platforms'
+summary: 'Design shared foundations, component contracts, release governance and adoption across product teams.'
+difficulty: 'advanced'
+minutes: 20
+tags: ['frontend-platform', 'design-system']
+searchTerms: ['frontend platform and design system', 'frontend-platform', 'design-system']
+prerequisites: ['decomposing-frontend-systems']
+related: []
+featured: true
+---
+
+A frontend platform is the set of capabilities that helps product teams build and ship interfaces consistently. A design system is one part of it. The platform may also include routing conventions, build tooling, observability, authentication integration, testing infrastructure and deployment workflows.
+
+## Treat shared capabilities as products
+
+A shared package is not successful because it has many components. It is successful when teams can use it without needing to understand its internals or wait on its maintainers for every change. Define consumers, supported use cases, ownership and service expectations.
+
+Design tokens should express semantic intent rather than leak raw palette values. Component APIs should expose supported behaviour, not every internal styling detail. Accessibility expectations belong in component contracts and tests. Documentation should show when and why to use a component, including cases where a primitive is the wrong choice.
+
+## Govern change without blocking teams
+
+Version packages, define deprecation windows and provide codemods or migration notes for breaking changes. Use visual regression and contract tests for high-impact components. Avoid central approval for every small change; governance should protect shared contracts while enabling contribution.
+
+## Measure adoption by outcomes
+
+Track upgrade lag, duplicated implementations, accessibility regressions, build reliability and developer friction. A component count is not a useful success metric. A platform that teams bypass has failed regardless of how polished its documentation looks.
+
+## Interview exercise
+
+Design a frontend platform for 12 product teams across three applications. Explain package boundaries, token governance, release strategy, migration support and how teams can contribute without creating a central bottleneck.

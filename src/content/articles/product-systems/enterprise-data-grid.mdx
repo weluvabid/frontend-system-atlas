@@ -1,0 +1,47 @@
+---
+id: 'enterprise-data-grid'
+title: 'Enterprise data grid'
+domain: 'product-systems'
+summary: 'Design large tabular interfaces with server queries, virtualisation, editing, selection and stable interactions.'
+difficulty: 'advanced'
+minutes: 24
+tags: ['data-grid', 'virtualization']
+searchTerms: ['enterprise data grid', 'data-grid', 'virtualization']
+prerequisites: ['frontend-state-ownership', 'data-fetching-and-cache-architecture']
+related: []
+featured: true
+---
+
+An enterprise grid is a small application inside a table. Sorting, filtering, selection, editing, keyboard navigation, column configuration and bulk operations all interact. The architecture needs a clear model for which operations happen on the server and which are local projections.
+
+## Separate the dataset from the rendered window
+
+A grid may represent millions of records while rendering only a few dozen rows. Virtualisation bounds DOM nodes, but it does not bound data transfer or client memory. Decide whether the browser holds the full dataset, a page, a cursor window or a cache of recently visited ranges. For large or permission-sensitive datasets, filtering and sorting usually belong on the server.
+
+Represent the query as structured state: filters, sort descriptors, grouping, page or cursor, and selected columns. This state should be serialisable if users need shareable views. The server response should include stable row identities and enough metadata to support pagination and counts.
+
+## Selection is not the visible DOM
+
+A “select all” action may mean all visible rows, all rows on the current page or every row matching the current query. These are different operations. Model selection by stable IDs or as a query-wide selection with explicit exclusions. Do not derive it from mounted checkboxes; virtualised rows are routinely unmounted.
+
+## Editing needs concurrency semantics
+
+For inline edits, distinguish draft values from committed values. Use optimistic updates only when conflict handling is defined. A server may reject an edit because another user changed the record, permissions changed or validation failed. Surface field-level errors and reconcile the authoritative row without discarding unrelated local edits.
+
+Keyboard navigation, focus restoration and row height changes are architectural concerns because virtualisation can unmount the focused element. Define how focus moves when a row leaves the window.
+
+## Trace an edit through the grid
+
+A user changes an order status. The editor keeps a draft value while validation runs. On commit, the client sends the row ID, changed field, new value and expected revision. The row can display a pending indicator, but the server response decides whether the edit is accepted. If the revision is stale, fetch the canonical row and present the conflict without discarding unrelated edits in other cells. If the response is lost, retry with the same operation identity or query the operation result.
+
+Sorting and filtering complicate this flow. An edited row may no longer belong in the current result set. Decide whether to keep it visible with a temporary “updated” state, remove it after confirmation or refresh the current query. Do not reorder the row optimistically if the server owns a complex sort key that the client cannot reproduce exactly.
+
+## Make the grid usable without a mouse
+
+A grid needs a deliberate focus model. Roving tabindex or an active-cell coordinate can keep only one cell in the tab order while arrow keys move within the grid. When virtualisation unmounts the active cell, the grid must move the viewport and restore focus to the corresponding logical cell. Column resize, menus and inline editors need predictable Escape and Enter behaviour. These decisions should be designed with the data model, not bolted on after virtualisation.
+
+For very large datasets, avoid computing every visible cell on every scroll event. Keep row measurement bounded, memoise only stable projections and profile actual layout work. Virtualisation can itself become expensive when row heights vary dramatically or measurement forces synchronous layout.
+
+## Interview exercise
+
+Design a grid for 500,000 orders with server-side filters, bulk selection and inline status changes. Explain query state, cursor pagination, select-all semantics, optimistic editing and keyboard focus under virtualisation.

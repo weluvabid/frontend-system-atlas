@@ -1,0 +1,33 @@
+---
+id: 'plugin-based-frontend-platform'
+title: 'Plugin-based frontend platform'
+domain: 'editors-platforms'
+summary: 'Design extension points, capability boundaries, versioning and lifecycle for independently developed plugins.'
+difficulty: 'advanced'
+minutes: 22
+tags: ['plugins', 'platform']
+searchTerms: ['plugin-based frontend platform', 'plugins', 'platform']
+prerequisites: []
+related: []
+featured: true
+---
+
+A plugin architecture is useful when a product needs capabilities that the core team cannot or should not implement directly. It also creates a compatibility and security boundary. A plugin API that exposes arbitrary internal objects will become impossible to evolve safely.
+
+## Define capabilities, not implementation access
+
+Expose narrow contracts: register a route, contribute a navigation item, render a panel for a known context or respond to a documented event. Keep host-owned data behind explicit APIs. Version contracts and define what happens when a plugin requests an unsupported capability.
+
+A plugin running in the same JavaScript realm is not a security sandbox. It can often access the page's globals and DOM. Untrusted extensions need stronger isolation, such as a sandboxed iframe with a message protocol and carefully scoped capabilities. Cross-origin isolation and content security policy should be part of the design.
+
+## Treat lifecycle as a contract
+
+Define installation, activation, deactivation, upgrade and failure behaviour. A plugin should clean up subscriptions, event listeners and resources when unloaded. The host needs timeouts and error isolation so a broken extension does not take down the entire shell.
+
+## Compatibility is a product decision
+
+Publish a supported API surface, semantic versioning policy, deprecation windows and compatibility tests. Avoid exposing internal component state or styling details. Measure adoption and failure rates rather than the number of available extensions.
+
+## Interview exercise
+
+Design an enterprise application where third-party teams can add panels and workflow actions. Explain the plugin API, trust model, runtime isolation, version compatibility, resource cleanup and what the host does when a plugin fails during startup.

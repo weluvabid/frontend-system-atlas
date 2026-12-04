@@ -1,0 +1,41 @@
+---
+id: 'frontend-security-and-permission-boundaries'
+title: 'Security and permission boundaries in frontend systems'
+domain: 'foundations'
+summary: 'Design identity transitions, permission-aware interfaces and safe handling of untrusted content.'
+difficulty: 'foundation'
+minutes: 18
+tags: ['security', 'authentication', 'authorization']
+searchTerms:
+  [
+    'security and permission boundaries in frontend systems',
+    'security',
+    'authentication',
+    'authorization',
+  ]
+prerequisites: []
+related: []
+featured: true
+---
+
+The frontend can guide users toward permitted actions, but it cannot enforce authority. Hiding a button is a presentation decision. The server must still verify every operation against the authenticated identity and current permissions.
+
+## Separate authentication from authorisation
+
+Authentication establishes who the user is. Authorisation determines what that identity may do to a particular resource in a particular context. A user may belong to several organisations with different roles. A role label cached at login is not necessarily enough to authorise a sensitive action minutes later.
+
+The UI should receive permission information suitable for rendering affordances, but every protected request must be checked at the authoritative boundary. Treat client-side permission checks as usability, never as a security control.
+
+## Make identity changes explicit
+
+Account and tenant switching must update more than the header. Abort requests associated with the old identity, clear or partition private caches, reset sensitive local state and ensure late responses cannot repopulate the new session. Persisted drafts need an owner and a policy for what happens when that owner changes.
+
+## Treat content as untrusted
+
+User-generated HTML, URLs, filenames and rich-text documents can cross security boundaries. Prefer text rendering and safe DOM APIs. If rich HTML is required, use a maintained sanitizer with a narrow policy. Avoid treating a client-side route guard or hidden navigation item as protection for data.
+
+Cookies, tokens and cross-origin requests have different threat models. Choose session mechanisms deliberately, account for CSRF where cookie authentication is used, and avoid storing long-lived credentials in script-readable storage without a clear threat analysis.
+
+## Interview exercise
+
+Design a multi-tenant admin application. A user can switch organisations, invite members and edit billing settings. Explain which permissions the frontend needs, which checks remain server-side, how cached data is isolated and what happens to an in-flight request during an organisation switch.

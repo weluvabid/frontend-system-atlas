@@ -1,0 +1,39 @@
+---
+id: 'decomposing-frontend-systems'
+title: 'Decomposing a frontend system'
+domain: 'foundations'
+summary: 'Turn a product brief into user journeys, domain boundaries, client responsibilities and explicit system contracts.'
+difficulty: 'foundation'
+minutes: 20
+tags: ['architecture', 'decomposition']
+searchTerms: ['decomposing a frontend system', 'architecture', 'decomposition']
+prerequisites: []
+related: []
+featured: true
+---
+
+A frontend system-design prompt usually arrives as a product sentence: build a dashboard, a booking experience, a messaging application. The first useful move is not choosing a framework. It is finding the system hidden inside that sentence.
+
+Start by identifying the actors and the outcomes they need. A customer booking a room, an operator changing availability and an administrator reviewing reservations may use the same product, but they do not share the same permissions, workflows or consistency requirements.
+
+## Start with behaviour, not screens
+
+Write down the important journeys. For each one, identify its entry point, decisions, durable effects and completion condition. A screen is a presentation boundary; it is not necessarily a domain boundary. A checkout may span cart, inventory, payment and order domains even when the user experiences one continuous flow.
+
+Separate functional requirements from quality attributes. “Users can filter orders” is functional. “Filtering remains responsive over 100,000 rows” is a performance constraint. “A confirmed payment must not be charged twice” is a correctness invariant. The latter two change the architecture much more than the choice of component library.
+
+## Draw boundaries around ownership
+
+For every piece of state, ask who is authoritative, who may change it, who consumes it and how consumers learn about changes. The browser can own temporary filter state. The server owns payment status. A shared client cache can hold a projection of server data, but it does not become the authority merely because several components read it.
+
+A useful first diagram has four lanes: user interaction, frontend application, backend capabilities and external systems. Draw the important commands and resulting facts between them. Avoid drawing every component; show only boundaries that affect ownership, deployment, failure or change.
+
+## Keep the first design deliberately small
+
+Choose the simplest architecture that satisfies the stated constraints. A modular frontend with clear feature boundaries is often enough. Microfrontends, event buses, custom state stores and client-side orchestration are costs, not signs of seniority. Introduce them when independent deployment, team ownership, scale or runtime isolation makes the cost worthwhile.
+
+## Interview exercise
+
+Design an order-management interface used by support agents and warehouse operators. Start with their three most important journeys. Identify which data is authoritative, which actions need server confirmation, and where the two roles need different permissions. Do not draw components until those boundaries are clear.
+
+Then change one requirement: warehouse operators must continue scanning packages during a short network outage. Which part of your design changes, and which invariants must remain true?

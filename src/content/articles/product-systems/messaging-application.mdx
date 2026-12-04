@@ -1,0 +1,47 @@
+---
+id: 'messaging-application'
+title: 'Messaging application'
+domain: 'product-systems'
+summary: 'Design conversations, message delivery states, realtime updates, ordering and recovery after disconnection.'
+difficulty: 'advanced'
+minutes: 24
+tags: ['messaging', 'realtime']
+searchTerms: ['messaging application', 'messaging', 'realtime']
+prerequisites: ['frontend-reliability-and-recovery']
+related: []
+featured: true
+---
+
+A messaging interface is a distributed system with a text box attached. The browser can optimistically display a message, but it cannot know whether the server accepted it until it receives confirmation. A connection can disappear at any point, and events may be delayed, duplicated or delivered out of order.
+
+## Give messages durable identity
+
+Generate a client operation ID before sending. Keep the optimistic message under that identity while the request is pending. When the server acknowledges it, reconcile the server message ID and authoritative timestamp without rendering a duplicate. If the acknowledgement is lost, retry with the same idempotency identity or query the send operation rather than creating a second message.
+
+Ordering needs a defined authority. Client timestamps are unreliable across devices. Use server-assigned sequence numbers or another conversation-scoped ordering mechanism, and make the UI tolerant of delayed events. A message can be sent, accepted, delivered or read; those states should not be collapsed into a single boolean.
+
+## Treat realtime as an update channel
+
+WebSocket or another persistent transport can deliver new events, but it is not the source of truth by itself. On reconnect, resume from a known cursor or fetch the conversation delta. Deduplicate events by durable ID and reconcile them with optimistic local operations.
+
+Avoid reconnect storms. Use bounded exponential backoff with jitter, detect offline state as a hint rather than proof, and expose a clear connection status. If the transport is unavailable, the conversation should still render its last known state and explain whether sending is queued or blocked.
+
+## Keep the transcript usable
+
+Virtualise long histories carefully, preserve scroll position when older messages load, and avoid forcing the viewport to the bottom when the user is reading earlier content. Unread state is a per-user cursor, not simply the number of messages currently absent from the DOM.
+
+## Trace a send with an ambiguous response
+
+The composer creates a client message ID and adds a pending message to the local transcript. It sends the command with that ID. If the server accepts it, the acknowledgement maps the client ID to the durable message ID and returns the authoritative sequence. If the connection drops before the acknowledgement, the client retains the pending operation. On reconnect it retries the same ID or asks for its status. The server deduplicates the operation, so the retry cannot create a second message.
+
+The realtime event may arrive before the acknowledgement. Both must reconcile to the same logical message. This is why stable client identity matters: matching by text and timestamp is unreliable. Acknowledgements and broadcast events should be idempotent state transitions.
+
+## Backpressure and large conversations
+
+A busy group can produce events faster than the UI should render them. Batch incoming events, coalesce read receipts and presence changes, and avoid triggering a full transcript render for each event. Keep durable message events separate from ephemeral typing indicators. When the tab is backgrounded, reduce nonessential work and catch up from a server cursor when it becomes active again.
+
+The history API should use a stable cursor. Loading older messages must preserve the reader's visual anchor rather than snapping to the bottom. A conversation with thousands of messages needs bounded DOM and a policy for retaining local drafts and pending sends when older history is evicted.
+
+## Interview exercise
+
+Design direct and group messaging for multiple devices. A send request times out, reconnect delivers the same event twice, and an older message arrives late. Walk through identity, ordering, reconciliation and the UI states the user sees.

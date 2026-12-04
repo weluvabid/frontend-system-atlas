@@ -1,0 +1,33 @@
+---
+id: 'file-management-and-upload-platform'
+title: 'File management and upload platform'
+domain: 'product-systems'
+summary: 'Design resumable uploads, file metadata, progress, cancellation and permission-aware browsing.'
+difficulty: 'advanced'
+minutes: 22
+tags: ['files', 'uploads']
+searchTerms: ['file management and upload platform', 'files', 'uploads']
+prerequisites: []
+related: []
+featured: true
+---
+
+File management combines large binary transfer with ordinary application data. The file itself, its metadata, its upload session and its permissions have different lifecycles. Treating them as one POST request makes recovery and scaling difficult.
+
+## Split transfer from metadata
+
+A common design creates an upload session through the application API, transfers bytes directly to object storage using scoped upload URLs, then asks the backend to finalise and validate the object. The browser receives an upload ID and tracks parts, offsets or chunk identifiers. The server remains authoritative for completion and visibility.
+
+For large files, chunking enables retries without restarting the entire transfer. Choose chunk size with request overhead, memory, network conditions and storage-provider limits in mind. Limit concurrent chunks to avoid saturating the browser or connection. Hashing and validation may be done incrementally, but do not read a multi-gigabyte file fully into memory.
+
+## Model progress honestly
+
+Bytes sent are not the same as a file being available. Show transfer progress separately from server-side processing and finalisation. A request may complete while checksum validation or virus scanning is still pending. Cancellation should stop outstanding work and tell the server whether the upload session should be abandoned.
+
+## Recovery is the core feature
+
+Persist enough session metadata to resume after refresh, but never persist signed upload credentials longer than necessary. On restart, ask the server which parts were accepted and reconcile local progress. Expired sessions should be recreated safely. Duplicate finalisation requests should be idempotent.
+
+## Interview exercise
+
+Design uploads for files up to 5 GB over unstable mobile networks. Users can pause, resume, cancel and navigate away. Explain chunking, concurrency limits, progress states, session persistence, finalisation and permission checks.

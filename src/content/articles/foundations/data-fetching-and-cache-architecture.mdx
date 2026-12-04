@@ -1,0 +1,41 @@
+---
+id: 'data-fetching-and-cache-architecture'
+title: 'Data fetching and cache architecture'
+domain: 'foundations'
+summary: 'Design request identity, deduplication, freshness, invalidation and mutation reconciliation across a large frontend.'
+difficulty: 'foundation'
+minutes: 22
+tags: ['data-fetching', 'caching']
+searchTerms: ['data fetching and cache architecture', 'data-fetching', 'caching']
+prerequisites: ['frontend-state-ownership']
+related: []
+featured: true
+---
+
+A data-fetching architecture is a consistency model exposed through a user interface. The fetch call is the easy part. The hard part is deciding when two requests mean the same thing, which result is fresh, what a mutation invalidates and how concurrent work is reconciled.
+
+## Give every request a stable identity
+
+A cache key must include every input that can change the response: resource ID, filters, pagination cursor, locale, tenant and relevant permission scope. Omitting one of these can return a valid response for the wrong context. Avoid putting secrets in keys; identity should be represented by a stable, non-sensitive scope identifier.
+
+Deduplication is only correct when request identity is correct. Two components asking for the same project under the same identity can share a request. Two requests for different tenants cannot.
+
+## Separate freshness from existence
+
+A cached value can exist and still be stale. Define freshness policy according to the data: a reference list may tolerate a long stale time; a seat map or inventory count may need revalidation before a consequential action. Stale-while-revalidate is a user-experience strategy, not permission to commit a transaction against stale data.
+
+HTTP caching and application query caching are separate layers. The browser's HTTP cache follows response headers and validators. A query cache follows application keys, invalidation and mutation semantics. Both can be useful, but their policies must not contradict each other.
+
+## Mutations need a reconciliation policy
+
+For each mutation, decide whether to update a known cache entry, invalidate a set of related queries or refetch an authoritative representation. Optimistic updates improve perceived latency when the result is predictable and rollback is possible. They are dangerous when the server applies hidden business rules or when concurrent mutations can overwrite one another.
+
+An optimistic mutation should retain enough previous state to roll back, identify the operation, and avoid rolling back a newer successful change. For high-consequence operations, prefer a pending state followed by server confirmation.
+
+## Identity transitions are cache boundaries
+
+On logout or account switch, private cached data must not remain visible to the next identity. Clear or partition caches, abort requests from the old session and ignore late responses that belong to the previous identity. This is both a correctness and privacy requirement.
+
+## Interview exercise
+
+A dashboard has project, member and activity queries. Users can rename projects, change membership and switch organisations. Define cache keys and mutation policies. Then consider a rename request that succeeds on the server but whose response is lost. Explain how the client recovers without duplicating the operation.

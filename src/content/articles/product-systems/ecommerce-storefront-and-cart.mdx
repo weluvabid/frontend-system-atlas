@@ -1,0 +1,33 @@
+---
+id: 'ecommerce-storefront-and-cart'
+title: 'E-commerce storefront and cart'
+domain: 'product-systems'
+summary: 'Design product discovery and cart state across anonymous sessions, inventory changes and account transitions.'
+difficulty: 'advanced'
+minutes: 20
+tags: ['ecommerce', 'cart']
+searchTerms: ['e-commerce storefront and cart', 'ecommerce', 'cart']
+prerequisites: ['data-fetching-and-cache-architecture']
+related: []
+featured: true
+---
+
+A storefront spans public discovery and consequential operations. Product browsing can tolerate cached data; cart and inventory behaviour need clearer rules. The frontend should not treat a locally calculated total as the final amount due.
+
+## Separate catalogue data from purchase intent
+
+Product descriptions, images and category metadata are relatively cacheable. Availability and price may change. A cart is a collection of purchase intent, not an inventory reservation unless the business explicitly says so. The server should recalculate prices, discounts, tax and availability before order creation.
+
+An anonymous cart needs a stable identity that can be associated with an account after sign-in. Merging carts is a domain operation: duplicate lines may combine, but quantities, discounts and unavailable items need explicit rules. Do not simply overwrite one cart with another.
+
+## Make cart mutations idempotent
+
+Quantity changes and item removals can race across tabs or devices. Use operation IDs or version checks where duplicate commands would be harmful. The UI should distinguish local pending changes from server-confirmed cart state. If a mutation fails, preserve the user's intent and explain the conflict rather than silently reverting the entire cart.
+
+## Treat checkout as a boundary
+
+The cart page can show an estimate. Checkout must revalidate inventory, price and delivery constraints. A product becoming unavailable should produce a recoverable state with a clear alternative, not a generic failure.
+
+## Interview exercise
+
+Design a storefront with anonymous browsing, account sign-in, saved carts and inventory that changes frequently. Explain cache freshness, cart merging, cross-tab updates, price validation and the boundary between cart and checkout.

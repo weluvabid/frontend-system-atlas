@@ -1,0 +1,33 @@
+---
+id: 'communicating-architecture-under-time'
+title: 'Communicating architecture under time pressure'
+domain: 'interview-practice'
+summary: 'Make diagrams, explain boundaries and defend trade-offs clearly within a constrained interview.'
+difficulty: 'intermediate'
+minutes: 14
+tags: ['interview', 'communication']
+searchTerms: ['communicating architecture under time pressure', 'interview', 'communication']
+prerequisites: []
+related: []
+featured: false
+---
+
+A technically sound design can still be difficult to evaluate if the interviewer cannot follow it. A diagram should make ownership and flow obvious, not reproduce the entire codebase.
+
+## Draw the system at the right resolution
+
+Begin with the user, browser application, backend capabilities and external dependencies. Add a box only when it has a distinct responsibility, lifecycle or failure boundary. A component tree is rarely the right first diagram. Use a sequence diagram when ordering matters, a state machine when transitions matter and a data model when relationships matter.
+
+Label arrows with intent: query, command, event, acknowledgement or snapshot. A line labelled “API” hides the most important information. Show where identity is checked, where data is authoritative and what happens when a request fails.
+
+## Narrate decisions, not every box
+
+Explain why the boundary exists and what it protects. If the interviewer asks about scale, connect the answer to a measured or assumed workload. If they challenge a choice, revisit the constraint rather than defending the implementation as a personal preference.
+
+## Leave room for change
+
+Do not spend the entire interview drawing. Reserve time to trace a critical flow, explore one failure, discuss trade-offs and respond to a changed requirement. A compact design that can be explained is better than a detailed diagram nobody can navigate.
+
+## Practice prompt
+
+Take a design you know and explain it in five minutes using one architecture diagram and one sequence diagram. Then remove half the boxes without losing the ownership boundaries. If the diagram still works, it was probably showing too much implementation detail.

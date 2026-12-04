@@ -1,0 +1,39 @@
+---
+id: 'frontend-system-design-interview-method'
+title: 'A method for frontend system-design interviews'
+domain: 'interview-practice'
+summary: 'Use a repeatable reasoning sequence without turning the interview into a memorised template.'
+difficulty: 'intermediate'
+minutes: 18
+tags: ['interview', 'method']
+searchTerms: ['a method for frontend system-design interviews', 'interview', 'method']
+prerequisites: []
+related: []
+featured: true
+---
+
+A system-design interview is a conversation about decisions under incomplete information. The goal is not to recite a reference architecture. It is to make the important unknowns visible, choose a coherent design and explain how it behaves when conditions change.
+
+## Establish the problem
+
+Restate the product in your own words and identify the primary users. Ask a small number of clarifying questions that can materially change the design: scale, freshness, offline behaviour, collaboration, security, device constraints and critical user journeys. Avoid spending the entire interview collecting requirements. State assumptions when the interviewer leaves details open.
+
+## Find the hard part
+
+Most prompts have one or two architectural pressures. Search has retrieval and ranking. Messaging has ordering and reconnect. Booking has concurrent reservation. A grid has data volume and interaction state. Identify the pressure before choosing infrastructure.
+
+## Build the design in layers
+
+Start with the user-facing flow and the major ownership boundaries. Then define the domain model, client state, server responsibilities and communication paths. Trace one critical operation end to end. That trace often exposes missing decisions around retries, consistency or permissions.
+
+## Stress the design
+
+Pick the failure that would be most damaging: duplicate payment, lost edit, stale permission, missed message or unavailable data. Walk through what each layer knows and how the user recovers. Then discuss performance and evolution based on the stated workload.
+
+## Communicate trade-offs
+
+For each important choice, explain the constraint it addresses, the cost it introduces and the condition under which you would choose another approach. “Use WebSockets” is not a design. “Use a persistent connection for low-latency updates, with cursor-based catch-up after reconnect; fall back to polling where connection infrastructure is unavailable” is a defensible decision.
+
+## Practice prompt
+
+Design a shared task board. You have 35 minutes. Clarify requirements, sketch boundaries, model task state, trace an edit, handle two users editing the same task and explain how the system behaves when one client disconnects. Finish by naming the first simplification you would make for an MVP.

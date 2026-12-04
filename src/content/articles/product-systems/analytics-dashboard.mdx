@@ -1,0 +1,47 @@
+---
+id: 'analytics-dashboard'
+title: 'Analytics dashboard'
+domain: 'product-systems'
+summary: 'Design dashboard queries, filters, visualisation boundaries and progressive loading for large datasets.'
+difficulty: 'advanced'
+minutes: 22
+tags: ['analytics', 'dashboard']
+searchTerms: ['analytics dashboard', 'analytics', 'dashboard']
+prerequisites: ['data-fetching-and-cache-architecture']
+related: []
+featured: true
+---
+
+An analytics dashboard is a query product with a visual interface. Its architecture depends on the shape of the data, the cost of aggregation and how users combine filters—not on the charting library.
+
+## Model the query before the widgets
+
+A dashboard may contain many visualisations, but they often share a time range, tenant, segment and filter set. Represent that shared query context explicitly. Each widget then adds its own dimensions and metric selection. Avoid allowing every chart to construct slightly different interpretations of the same filter state.
+
+Large aggregations should usually happen near the data source. Sending raw events to the browser and asking it to calculate business metrics creates large payloads, inconsistent definitions and expensive client work. The browser is well suited to formatting, interaction, modest transformations and rendering bounded result sets.
+
+## Coordinate loading without coupling everything
+
+Some widgets can load independently; others depend on shared metadata or a common query. Show useful parts as they become available and isolate widget failures. A failed breakdown chart should not erase the headline metrics. Cache by the complete query identity, including tenant and permissions, and invalidate according to the freshness contract.
+
+For expensive queries, expose pending state and cancellation. If the user changes filters repeatedly, obsolete requests should not continue consuming resources or replace the latest result. Keep the URL as the source of shareable dashboard state where appropriate.
+
+## Render within device limits
+
+Thousands of SVG marks can overwhelm the main thread. Aggregate, sample or switch rendering strategies before adding more memoization. Tables need windowing; charts may need canvas or server-generated representations at high density. Accessibility requires a textual summary or data alternative, not only colour and geometry.
+
+## Trace a filter change
+
+The user changes the reporting period. The URL or shared dashboard state updates first so the view is reproducible. Each widget derives a query from the shared filter context plus its own metric and dimensions. Requests are keyed by the complete query identity. Obsolete requests are cancelled or ignored, and widgets show their own loading state. A widget that returns first can render while a slower one remains pending. The dashboard should not present mixed periods as though they were one coherent snapshot if cross-widget consistency matters.
+
+For a financial or operational dashboard, consider a server-issued snapshot or query version so related widgets can refer to the same data boundary. For exploratory analytics, eventual consistency may be acceptable if the UI makes freshness visible. This is a product requirement, not a chart configuration.
+
+## Export is a separate workload
+
+A browser should not fetch and retain every raw row just to export a large report. Ask the backend to create an export job using the same filter identity, return a job ID and let the UI track progress. The export should be bound to the user's permissions at execution time and have an expiry policy. If the dashboard filters change while the export runs, the exported artifact should still identify the original query parameters.
+
+Live updates need backpressure. If events arrive faster than charts can update, batch them into a periodic refresh or aggregate deltas. Rendering every tick can consume the main thread without improving the information the user sees.
+
+## Interview exercise
+
+Design an operations dashboard with 20 widgets, a shared date range, live alerts and export. Explain query ownership, cache keys, partial failures, cancellation, rendering limits and how a user shares a filtered view with a colleague.

@@ -1,0 +1,33 @@
+---
+id: 'notification-center'
+title: 'Notification center'
+domain: 'product-systems'
+summary: 'Model notification delivery, unread cursors, deduplication, preferences and realtime presentation.'
+difficulty: 'advanced'
+minutes: 18
+tags: ['notifications', 'realtime']
+searchTerms: ['notification center', 'notifications', 'realtime']
+prerequisites: ['messaging-application']
+related: []
+featured: true
+---
+
+Notifications are not just toast messages. A product usually has several delivery surfaces: transient in-app alerts, a persistent inbox, badges, email or push. Each surface has different durability and interruption rules.
+
+## Separate the event from its presentation
+
+A domain event such as “someone mentioned you” can produce a notification record, which is then rendered in an inbox and optionally delivered through other channels. The browser should not invent notification truth from transient socket events. It should reconcile incoming events with a durable notification feed.
+
+Define identity and deduplication rules. A repeated delivery of the same notification must not create multiple inbox entries. Grouping can combine related events, but the underlying records should remain addressable if users need to navigate to each source.
+
+## Model unread state as a cursor
+
+A single unread count is easy to display but can be ambiguous when notifications arrive while the user is reading. A per-user read cursor or explicit read markers provide clearer semantics. Marking a notification read should be idempotent. Bulk “mark all read” should define whether it applies to everything currently visible or also to events arriving during the operation.
+
+## Respect preferences and interruption budgets
+
+A notification center needs preference controls, quiet periods and sensible grouping. Toasts should be reserved for events that deserve immediate attention. Do not announce every incoming event through an assertive live region; that can make an application unusable with assistive technology.
+
+## Interview exercise
+
+Design notifications for a collaboration product. Events arrive on several devices, the user can mark items read in one tab, and another tab remains open. Explain event identity, read-cursor semantics, cross-tab updates, deduplication and what happens when a notification's target resource is no longer accessible.

@@ -1,0 +1,33 @@
+---
+id: 'canvas-and-whiteboard-application'
+title: 'Canvas and whiteboard application'
+domain: 'editors-platforms'
+summary: 'Design large spatial documents with hit testing, viewport transforms, object selection and collaborative updates.'
+difficulty: 'advanced'
+minutes: 20
+tags: ['canvas', 'whiteboard']
+searchTerms: ['canvas and whiteboard application', 'canvas', 'whiteboard']
+prerequisites: ['collaborative-editor']
+related: []
+featured: false
+---
+
+A whiteboard is a spatial document, not a DOM page with draggable cards. The architecture must separate document coordinates from viewport coordinates, keep hit testing efficient and avoid coupling the stored document to the current screen size.
+
+## Use a document coordinate system
+
+Store objects in world coordinates. The viewport applies pan and zoom transforms to map world positions to screen positions. Pointer input must be transformed in the opposite direction before changing document geometry. This keeps objects stable as the user zooms or resizes the window.
+
+For large boards, a spatial index such as a quadtree or R-tree can reduce hit-test candidates. Rendering can cull objects outside the viewport and use canvas or WebGL for dense scenes, while DOM overlays remain useful for text editing, accessibility and controls.
+
+## Model gestures as operations
+
+Pointer down, move and up form a gesture. Do not persist every raw pointer event as a separate durable edit. Coalesce movement into a single operation or bounded sequence, with clear cancellation semantics. Selection, marquee, resize handles and drawing tools should be explicit interaction states.
+
+## Collaboration adds ordering and presence
+
+Object edits need stable IDs and a conflict model. Cursor positions are ephemeral presence; shape changes are durable document operations. A disconnected client must reconcile its local operations with the shared document according to the chosen collaboration model.
+
+## Interview exercise
+
+Design a whiteboard with 50,000 objects, freehand drawing, zoom, multiplayer cursors and undo/redo. Explain coordinate transforms, spatial indexing, render strategy, operation history and collaboration boundaries.

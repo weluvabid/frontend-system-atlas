@@ -1,0 +1,136 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '@layouts/BaseLayout.astro';
+import { Card, Badge, Button } from '@weluvabid/iris/components';
+import { domains, featuredArticleIds } from '@data/domains';
+import { assertValidArticleGraph } from '@lib/content';
+import { articleHref, withBase } from '@lib/atlas';
+
+const entries = await getCollection('articles');
+const articles = assertValidArticleGraph(entries);
+const articleById = new Map(articles.map((article) => [article.id, article]));
+const featured = featuredArticleIds.map((id) => {
+  const article = articleById.get(id);
+  if (!article || !article.featured)
+    throw new Error(`Featured article ${id} is missing or not marked featured`);
+  return article;
+});
+---
+
+<BaseLayout>
+  <section class="mx-auto max-w-3xl py-10 sm:py-14">
+    <h1 class="text-balance text-3xl font-semibold tracking-tight sm:text-5xl">
+      Design frontend systems with confidence.
+    </h1>
+    <p class="mt-5 max-w-2xl text-pretty text-base leading-8 text-muted-foreground sm:text-lg">
+      A practical field guide to designing frontend systems, understanding the decisions behind
+      them, and adapting those designs when the constraints change.
+    </p>
+  </section>
+
+  <section id="domains" class="mx-auto max-w-5xl scroll-mt-8 py-14 sm:py-16">
+    <div class="mb-8 flex flex-col gap-2 sm:mb-10">
+      <p class="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">The map</p>
+      <h2 class="text-2xl font-semibold tracking-tight sm:text-3xl">Five areas of system design</h2>
+      <p class="max-w-2xl text-sm leading-7 text-muted-foreground">
+        {articles.length} design studies, from reusable architecture foundations to complete product
+        systems and interview drills.
+      </p>
+    </div>
+    <div
+      class="grid items-stretch gap-3 sm:grid-cols-2"
+      data-keyboard-navigation="primary"
+      role="group"
+      aria-label="Numbered domain cards"
+    >
+      {
+        domains.map((domain, index) => {
+          const count = articles.filter((article) => article.domain === domain.id).length;
+          return (
+            <a
+              href={withBase(`/domains/${domain.id}/`)}
+              data-card-navigation
+              class="block h-full rounded-2xl no-underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+            >
+              <Card.Root class="h-full rounded-2xl border border-border transition-colors hover:ring-ring/50 [--card-spacing:--spacing(5)]">
+                <Card.Header class="flex h-full flex-col">
+                  <div class="mb-3 flex items-center justify-between gap-2">
+                    <span class="text-xs font-medium tabular-nums text-muted-foreground">
+                      {String(index + 1).padStart(2, '0')}
+                    </span>
+                    <Badge.Badge variant="outline">{count} articles</Badge.Badge>
+                  </div>
+                  <Card.Title>{domain.name}</Card.Title>
+                  <Card.Description>{domain.description}</Card.Description>
+                  <span
+                    data-domain-progress
+                    data-article-ids={articles
+                      .filter((article) => article.domain === domain.id)
+                      .map((article) => article.id)
+                      .join(',')}
+                    data-progress-loading
+                    aria-hidden="true"
+                    class="progress-indicator progress-indicator--domain mt-auto block min-h-6 pt-3 text-xs font-medium tabular-nums text-muted-foreground"
+                  />
+                </Card.Header>
+              </Card.Root>
+            </a>
+          );
+        })
+      }
+    </div>
+  </section>
+
+  <section class="mx-auto mt-4 max-w-5xl pb-8">
+    <div class="mb-8 flex items-end justify-between gap-4">
+      <div>
+        <p class="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+          A good place to start
+        </p><h2 class="mt-2 text-2xl font-semibold tracking-tight">Featured articles</h2>
+      </div>
+      <Button.Root variant="link" href={withBase('/domains/')}>All articles</Button.Root>
+    </div>
+    <div class="grid items-stretch gap-3 sm:grid-cols-2">
+      {
+        featured.map((article) => (
+          <a
+            href={articleHref(article.id)}
+            class="block h-full rounded-2xl no-underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+          >
+            <Card.Root class="h-full rounded-2xl border border-border transition-colors hover:ring-ring/50 [--card-spacing:--spacing(5)]">
+              <Card.Header class="flex h-full flex-col">
+                <Card.Title>{article.title}</Card.Title>
+                <Card.Description>{article.summary}</Card.Description>
+                <span
+                  data-article-progress={article.id}
+                  data-featured-progress
+                  data-progress-loading
+                  aria-hidden="true"
+                  class="progress-indicator progress-indicator--article mt-auto inline-flex min-h-6 w-fit items-center rounded-full border border-border px-2.5 py-1 text-xs font-medium text-muted-foreground"
+                />
+              </Card.Header>
+            </Card.Root>
+          </a>
+        ))
+      }
+    </div>
+  </section>
+
+  <section class="mx-auto mt-10 max-w-5xl sm:mt-16">
+    <Card.Root size="sm" class="rounded-2xl border border-border bg-muted/40 sm:p-4">
+      <Card.Header>
+        <p class="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+          Editorial principle
+        </p>
+        <Card.Title class="mt-2 max-w-2xl text-2xl sm:text-3xl"
+          >Understand the system. Defend the design.</Card.Title
+        >
+        <Card.Description class="mt-2 max-w-2xl leading-7"
+          >Every study should explain the decisions behind a system, where those decisions break,
+          and how the design changes when requirements change. Built for interview preparation and
+          useful beyond it.</Card.Description
+        >
+      </Card.Header>
+    </Card.Root>
+  </section>
+</BaseLayout>

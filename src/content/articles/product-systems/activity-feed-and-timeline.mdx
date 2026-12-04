@@ -1,0 +1,35 @@
+---
+id: 'activity-feed-and-timeline'
+title: 'Activity feed and timeline'
+domain: 'product-systems'
+summary: 'Design a ranked, paginated feed with stable ordering, incremental updates and optimistic interactions.'
+difficulty: 'advanced'
+minutes: 20
+tags: ['feed', 'pagination']
+searchTerms: ['activity feed and timeline', 'feed', 'pagination']
+prerequisites: []
+related: []
+featured: true
+---
+
+A feed combines retrieval, ordering and interaction. The difficulty is not drawing cards; it is keeping a changing sequence useful while new events arrive, old events are paginated and users interact with individual items.
+
+## Define the feed contract
+
+Clarify whether the feed is chronological, ranked or grouped. Decide whether items can disappear, be edited or change rank after publication. These choices determine pagination semantics. Offset pagination is simple but can duplicate or skip items when records are inserted before the current offset. Cursor pagination based on a stable ordering key is usually safer for a changing feed.
+
+A cursor should encode enough ordering information to continue from a stable position, such as timestamp plus unique ID. The server should own ranking and filtering when they depend on broad or private data. The client can merge pages, deduplicate by item identity and preserve a stable visual position.
+
+## Separate incoming events from the current reading position
+
+If new items arrive while the user is reading, inserting them at the top can move content under the user's pointer. Keep an incoming count or “new activity” affordance and let the user choose when to incorporate the new items. When the user is already at the top, automatic insertion may be appropriate.
+
+Optimistic likes or acknowledgements should be associated with the item and operation. A failure should roll back only the relevant optimistic change, not replace a newer server result.
+
+## Bound memory and work
+
+Infinite scroll needs a retention strategy. Virtualisation reduces DOM work but does not automatically bound the in-memory item collection. Decide whether older pages remain in memory, are evicted, or can be reloaded. Preserve scroll anchoring when items are inserted or removed.
+
+## Interview exercise
+
+Design an activity feed for a team workspace. Events arrive continuously, users can react and filter by actor, and the feed supports deep links. Explain cursor design, deduplication, new-item behaviour, scroll preservation and cache invalidation.

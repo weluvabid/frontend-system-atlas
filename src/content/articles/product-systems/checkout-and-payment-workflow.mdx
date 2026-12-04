@@ -1,0 +1,45 @@
+---
+id: 'checkout-and-payment-workflow'
+title: 'Checkout and payment workflow'
+domain: 'product-systems'
+summary: 'Model a recoverable checkout whose client state cannot become authority for payment or order completion.'
+difficulty: 'advanced'
+minutes: 22
+tags: ['checkout', 'payments', 'workflows']
+searchTerms: ['checkout and payment workflow', 'checkout', 'payments', 'workflows']
+prerequisites: ['frontend-reliability-and-recovery', 'frontend-state-ownership']
+related: []
+featured: true
+---
+
+Checkout is a workflow with external side effects. Moving between screens is not the same as completing the underlying operation. The browser can lose its connection after a payment provider succeeds, a tab can refresh during confirmation, and users can submit the same action more than once.
+
+## Give the workflow a durable identity
+
+Create a server-side checkout or order-draft identifier before consequential steps. The browser stores that identifier and the minimum presentation state needed to resume. On refresh or re-entry, it asks the server for the current workflow state rather than trusting a persisted client-side step number.
+
+Represent transitions explicitly: cart validated, address accepted, payment initiated, payment confirmed, order committed. Each transition has preconditions and a recoverable failure path. The server remains authoritative for committed operations.
+
+## Handle ambiguous outcomes
+
+A timeout after payment initiation does not prove payment failed. Use an idempotency key for the payment attempt and query its status before offering another attempt. A duplicate click should map to the same logical operation. If payment succeeds but order creation fails, the backend needs a reconciliation or compensating workflow; the frontend should display the actual pending state rather than claim completion.
+
+## Keep navigation honest
+
+Back navigation may revisit an earlier screen, but it must not reverse a committed payment. Expired sessions, changed prices and unavailable inventory should return the user to a meaningful point with their recoverable information intact. Avoid storing sensitive payment details in local storage or URLs.
+
+## Treat the browser as a workflow client
+
+The client should submit commands and render the server's workflow state. It can guide the user through address and delivery selection, but the server validates each transition against current price, stock, eligibility and payment status. Store a checkout ID, not a complete authoritative copy of the order. On navigation or refresh, fetch the workflow snapshot and reconstruct the correct step from that state.
+
+A useful state model distinguishes `editing`, `submitting`, `action-required`, `processing`, `confirmed`, `failed` and `expired`. These are not necessarily the exact server enum, but the UI must distinguish an operation that has not started from one whose outcome is unknown. Disable duplicate submission while a command is in flight, but do not rely on a disabled button for idempotency; duplicate requests can come from retries, multiple tabs or network replay.
+
+## Handle provider redirects and webhooks
+
+A payment provider redirect is a navigation signal, not proof of settlement. The user may return before the backend has processed the provider's webhook. Show a processing state and poll or subscribe to the order status. The backend should reconcile provider events idempotently. The frontend should not infer payment success from query parameters or a client-side callback alone.
+
+If the payment is authorised but inventory cannot be committed, the backend owns compensation or manual reconciliation. The UI should report the actual state and provide a support reference rather than inventing a successful order.
+
+## Interview exercise
+
+A user submits payment, closes the tab, then returns. The payment provider has authorised the payment but the order confirmation event is delayed. Design the resume flow, idempotency strategy, status polling or subscription, and user-facing states.

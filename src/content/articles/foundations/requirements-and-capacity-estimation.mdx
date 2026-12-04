@@ -1,0 +1,43 @@
+---
+id: 'requirements-and-capacity-estimation'
+title: 'Requirements and capacity estimation'
+domain: 'foundations'
+summary: 'Translate vague requirements into measurable constraints that influence data flow, rendering, caching and failure policy.'
+difficulty: 'foundation'
+minutes: 16
+tags: ['requirements', 'estimation']
+searchTerms: ['requirements and capacity estimation', 'requirements', 'estimation']
+prerequisites: ['decomposing-frontend-systems']
+related: []
+featured: true
+---
+
+Estimation in a frontend interview is not an exercise in inventing impressive traffic numbers. It is a way to discover which constraints can change the design.
+
+Begin with the user-visible workload. How many records can a screen display? How often does the data change? How many users interact concurrently? Does the user need the latest value, or is a few seconds of staleness acceptable? What is the slowest supported device and network? Those questions usually matter more than a speculative global request-per-second figure.
+
+## Estimate the shape of the workload
+
+For a data-heavy table, estimate rows returned, columns rendered, payload size and the number of visible rows. For a live dashboard, estimate update frequency, number of active subscriptions and how many widgets consume each update. For uploads, estimate file sizes, concurrency, retry behaviour and the cost of restarting from zero.
+
+Use round numbers and state assumptions. If a screen needs to display 50,000 records, that does not mean the browser should download and render all 50,000. The estimate points toward server-side filtering, pagination or windowed access. If only 30 rows are visible at once, virtualisation may help rendering, but it does not solve an oversized response or expensive client-side sort.
+
+## Convert estimates into decisions
+
+Connect each constraint to a design consequence:
+
+- Large result sets suggest cursor pagination, server filtering or a compact local index.
+- High update rates suggest batching, coalescing or selective subscriptions.
+- Unreliable networks require explicit pending, retry and recovery states.
+- Slow devices require bounded work, smaller payloads and fewer expensive layout passes.
+- Strict freshness requirements constrain cache lifetimes and invalidation strategy.
+
+Do not optimise every dimension simultaneously. Identify the bottleneck that would violate the requirement first.
+
+## Make uncertainty visible
+
+Separate known requirements from assumptions. If the interviewer has not specified data freshness, ask. If there is no answer, choose a reasonable default and explain how the design changes under a stricter requirement. A good estimate is a working hypothesis, not a claim about production traffic.
+
+## Interview exercise
+
+A customer-support dashboard displays customer profiles, recent events and a live queue. Ask for the missing constraints. Then make explicit assumptions for dataset size, update rate, freshness and device capability. Explain which assumptions affect the architecture and which only affect tuning.

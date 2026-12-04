@@ -1,0 +1,29 @@
+---
+id: 'cross-tab-coordination'
+title: 'Cross-tab coordination'
+domain: 'realtime-offline'
+summary: 'Coordinate identity, caches and background work across tabs without assuming shared in-memory state.'
+difficulty: 'advanced'
+minutes: 18
+tags: ['browser', 'coordination']
+searchTerms: ['cross-tab coordination', 'browser', 'coordination']
+prerequisites: ['frontend-security-and-permission-boundaries']
+related: []
+featured: false
+---
+
+A browser application can be open in several tabs, each with its own JavaScript heap and lifecycle. A user may sign out in one tab while another continues showing private data. Multiple tabs may refresh the same cache or attempt the same background task. Cross-tab coordination is a correctness problem, not merely a convenience feature.
+
+## Choose the shared channel
+
+BroadcastChannel is useful for same-origin messages between tabs and workers. Storage events can signal changes through localStorage but are not a transactional messaging system. SharedWorker can centralise some work where supported. IndexedDB provides shared durable storage with transaction semantics, but it does not automatically coordinate application behaviour.
+
+Send small events such as “identity changed”, “resource invalidated” or “logout requested”. Avoid broadcasting entire private datasets when a key or version is sufficient. Receivers should validate messages and treat them as hints to re-read authoritative local or server state.
+
+## Coordinate expensive work
+
+If several tabs perform the same refresh or sync job, use a lease or lock with expiry and ownership rather than assuming one tab remains alive. Browser tabs can be suspended or killed. A leader must renew its lease, and followers need a fallback when the leader disappears. Where available, Web Locks can simplify same-origin mutual exclusion, but durable correctness must still be enforced by the server.
+
+## Interview exercise
+
+A SaaS app is open in four tabs. A user switches organisations in one tab, a background sync is running in another and a third is displaying a private record. Design cross-tab invalidation, identity cleanup, task coordination and recovery when the coordinating tab is suspended.

@@ -1,0 +1,43 @@
+---
+id: 'frontend-state-ownership'
+title: 'State ownership in frontend applications'
+domain: 'foundations'
+summary: 'Place state according to its authority, lifetime, sharing requirements and recovery semantics.'
+difficulty: 'foundation'
+minutes: 18
+tags: ['state', 'architecture']
+searchTerms: ['state ownership in frontend applications', 'state', 'architecture']
+prerequisites: []
+related: []
+featured: true
+---
+
+State-management discussions often start with a library. Start instead with four questions: who owns this value, how long must it live, who needs to observe it, and what happens if it disappears?
+
+A text field's current keystrokes are usually local and ephemeral. A selected tab may belong in the URL if it should be shareable. A list of projects is remote state whose authority remains on the server. An unsent document may need durable local persistence. These values have different lifetimes and failure semantics; putting them all in one global store does not make the design simpler.
+
+## Classify by authority and lifetime
+
+A practical model has several categories:
+
+- **Ephemeral interaction state:** open menus, hover state, temporary input and drag position.
+- **Navigational state:** selected resource, filters, sort order and pagination that should survive reloads or be shareable.
+- **Remote state:** server-owned entities, cached locally for responsive reads.
+- **Durable client state:** drafts, offline mutations and user preferences that must survive process restarts.
+- **Derived state:** values computed from other state and not independently mutated.
+
+The categories can overlap in implementation, but the ownership decision should remain explicit. A filter may be navigational while its result set is remote. A draft may begin as ephemeral input and become durable after autosave.
+
+## Avoid duplicate authorities
+
+If the same fact is independently writable in a component, a global store and a query cache, the system has created a reconciliation problem. Prefer one owner and derive the rest. If a server mutation changes a project name, update or invalidate the remote cache; do not maintain a second manually synchronised copy in unrelated UI state.
+
+State transitions should be explicit where they carry business meaning. A checkout is not just `step = 3`; it has server-confirmed milestones, pending operations and recoverable failures. A collaborative document is not just a string; it has a revision or operation history.
+
+## Make lifecycle part of the design
+
+Ask what happens on route change, refresh, tab duplication, logout, account switch and offline restart. State that is harmless within one session may become a privacy leak if it survives identity changes. State that is convenient in memory may be lost during a browser crash.
+
+## Interview exercise
+
+Design a project-management screen with filters, editable task names, a selected task drawer and unsaved comments. Assign each value an owner and lifetime. Explain what belongs in the URL, a query cache, local component state and durable storage. Then handle a refresh during an unsaved comment.

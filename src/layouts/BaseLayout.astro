@@ -1,0 +1,210 @@
+---
+import AtlasFooter from '@components/site/AtlasFooter.svelte';
+import AtlasHeader from '@components/site/AtlasHeader.svelte';
+import KeyboardNavigationPrompt from '@components/site/KeyboardNavigationPrompt.svelte';
+import ProgressOverview from '@components/progress/ProgressOverview.svelte';
+import ProgressCardIndicators from '@components/progress/ProgressCardIndicators.svelte';
+import AtlasToaster from '@components/site/AtlasToaster.svelte';
+import { getCollection } from 'astro:content';
+import { ClientRouter } from 'astro:transitions';
+import { assertValidArticleGraph } from '@lib/content';
+import { ARTICLE_MANIFEST, MAX_TRANSFER_ARTICLES } from '@data/article-manifest';
+import { createThemeScript } from '@weluvabid/iris/theme';
+import '@styles/global.css';
+
+import faviconSvg from '../../brand/me/favicon/favicon.svg?url';
+import faviconIco from '../../brand/me/favicon/favicon.ico?url';
+import favicon16 from '../../brand/me/exports/favicon/favicon-16.png?url';
+import favicon32 from '../../brand/me/exports/favicon/favicon-32.png?url';
+import favicon192 from '../../brand/me/exports/favicon/favicon-192.png?url';
+import appleTouchIcon from '../../brand/me/exports/favicon/favicon-180.png?url';
+
+interface Props {
+  title?: string;
+  description?: string;
+  articleId?: string;
+}
+
+const {
+  title = 'Frontend System Atlas — A field guide to frontend engineering',
+  description = 'A practical field guide to designing frontend systems and reasoning through interview problems.',
+  articleId,
+} = Astro.props;
+
+const themeBootstrap = createThemeScript();
+const entries = await getCollection('articles');
+const knownIds = assertValidArticleGraph(entries).map((article) => article.id);
+if (knownIds.length > MAX_TRANSFER_ARTICLES)
+  throw new Error(`QR progress transfer supports at most ${MAX_TRANSFER_ARTICLES} articles`);
+if (
+  ARTICLE_MANIFEST.length !== knownIds.length ||
+  new Set(ARTICLE_MANIFEST).size !== ARTICLE_MANIFEST.length ||
+  ARTICLE_MANIFEST.some((id) => !knownIds.includes(id))
+) {
+  throw new Error(
+    'Article manifest must contain every current article exactly once; append new IDs without ' +
+      'reordering existing slots.',
+  );
+}
+---
+
+<!doctype html>
+<html lang="en" class="h-full overflow-hidden">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content={description} />
+    <meta name="theme-color" content="#fafaf8" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" type="image/svg+xml" href={faviconSvg} />
+    <link rel="icon" type="image/x-icon" href={faviconIco} />
+    <link rel="icon" type="image/png" sizes="16x16" href={favicon16} />
+    <link rel="icon" type="image/png" sizes="32x32" href={favicon32} />
+    <link rel="icon" type="image/png" sizes="192x192" href={favicon192} />
+    <link rel="apple-touch-icon" sizes="180x180" href={appleTouchIcon} />
+    <meta property="og:site_name" content="Frontend System Atlas" />
+    <meta name="twitter:card" content="summary" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <title>{title}</title>
+    <script is:inline set:html={themeBootstrap} />
+    <ClientRouter />
+    <script is:inline>
+      if (!window.__frontendAtlasRouterLifecycleInstalled) {
+        window.__frontendAtlasRouterLifecycleInstalled = true;
+
+        document.addEventListener(
+          'click',
+          (event) => {
+            if (!(event instanceof MouseEvent) || event.defaultPrevented) return;
+            if (
+              event.button !== 0 ||
+              event.metaKey ||
+              event.ctrlKey ||
+              event.shiftKey ||
+              event.altKey
+            ) {
+              return;
+            }
+
+            const target = event.target;
+            if (!(target instanceof Element)) return;
+            const link = target.closest('a[href]');
+            if (!(link instanceof HTMLAnchorElement)) return;
+            if (
+              link.hasAttribute('download') ||
+              link.hasAttribute('data-astro-reload') ||
+              (link.target && link.target !== '_self')
+            ) {
+              return;
+            }
+            if (link.relList.contains('external')) return;
+
+            const destination = new URL(link.href, window.location.href);
+            const current = new URL(window.location.href);
+            if (
+              destination.origin === current.origin &&
+              destination.pathname === current.pathname &&
+              destination.search === current.search &&
+              destination.hash === current.hash
+            ) {
+              event.preventDefault();
+            }
+          },
+          true,
+        );
+
+        document.addEventListener('astro:before-swap', (event) => {
+          const currentThemeIsDark = document.documentElement.classList.contains('dark');
+          event.newDocument.documentElement.classList.toggle('dark', currentThemeIsDark);
+        });
+
+        document.addEventListener('astro:before-preparation', (event) => {
+          const originalLoader = event.loader;
+
+          event.loader = async () => {
+            const loader = document.getElementById('atlas-navigation-loader');
+            let visibleAt;
+
+            const revealTimer = window.setTimeout(() => {
+              if (!loader) return;
+
+              visibleAt = performance.now();
+              loader.dataset.visible = 'true';
+              loader.setAttribute('aria-hidden', 'false');
+            }, 200);
+
+            try {
+              await originalLoader();
+            } finally {
+              window.clearTimeout(revealTimer);
+
+              if (visibleAt !== undefined) {
+                const remainingVisibleTime = 350 - (performance.now() - visibleAt);
+
+                if (remainingVisibleTime > 0) {
+                  await new Promise((resolve) => {
+                    window.setTimeout(resolve, remainingVisibleTime);
+                  });
+                }
+              }
+
+              if (loader) {
+                delete loader.dataset.visible;
+                loader.setAttribute('aria-hidden', 'true');
+              }
+            }
+          };
+        });
+
+        document.addEventListener('astro:page-load', () => {
+          const loader = document.getElementById('atlas-navigation-loader');
+          if (loader) {
+            delete loader.dataset.visible;
+            loader.setAttribute('aria-hidden', 'true');
+          }
+        });
+      }
+    </script>
+  </head>
+  <body class="h-full overflow-y-auto scroll-smooth">
+    <a
+      href="#main-content"
+      class="fixed left-4 top-4 z-[110] -translate-y-[calc(100%+1rem)] rounded-lg border border-border bg-background px-4 py-2 text-sm font-medium text-foreground transition-transform focus:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring motion-reduce:transition-none"
+    >
+      Skip to content
+    </a>
+    <div
+      id="atlas-navigation-loader"
+      class="pointer-events-none invisible fixed left-1/2 top-3 z-[100] inline-flex -translate-x-1/2 items-center gap-2 rounded-full border border-border bg-background/95 px-3 py-2 text-xs font-medium text-muted-foreground opacity-0 shadow-sm backdrop-blur-sm transition-opacity duration-150 data-[visible=true]:visible data-[visible=true]:opacity-100 motion-reduce:transition-none"
+      role="status"
+      aria-live="polite"
+      aria-atomic="true"
+      aria-hidden="true"
+    >
+      <span
+        class="size-3.5 animate-spin rounded-full border-2 border-primary border-r-transparent motion-reduce:animate-none"
+        aria-hidden="true"></span>
+      Loading
+    </div>
+    <div class="mx-auto flex min-h-svh w-full max-w-6xl flex-col px-4 sm:px-6">
+      <AtlasHeader client:load />
+      <KeyboardNavigationPrompt client:load />
+      <div class="sticky top-[5.25rem] z-40 -mb-2">
+        <ProgressOverview
+          client:load
+          knownIds={knownIds}
+          articleManifest={[...ARTICLE_MANIFEST]}
+          articleId={articleId}
+        />
+      </div>
+      <main id="main-content" tabindex="-1" class="min-h-0 flex-1 py-12 sm:py-16 scroll-mt-28">
+        <slot />
+      </main>
+      <AtlasFooter />
+      <ProgressCardIndicators client:load />
+      <AtlasToaster client:load />
+    </div>
+  </body>
+</html>

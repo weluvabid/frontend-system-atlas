@@ -1,0 +1,37 @@
+---
+id: 'rendering-and-loading-architecture'
+title: 'Rendering and loading architecture'
+domain: 'foundations'
+summary: 'Choose where rendering happens and how routes, data, hydration and loading states fit together.'
+difficulty: 'foundation'
+minutes: 18
+tags: ['rendering', 'ssr', 'performance']
+searchTerms: ['rendering and loading architecture', 'rendering', 'ssr', 'performance']
+prerequisites: []
+related: []
+featured: true
+---
+
+Rendering strategy is not a contest between CSR, SSR and static generation. It is a decision about when content becomes available, where data is fetched, what must be interactive and which costs are paid by the server, network or device.
+
+A static marketing page with stable content has different needs from a personalised inbox. A product listing may benefit from server-rendered initial results and client-side filtering. A complex editor may need a small interactive shell while its heavier tools load on demand.
+
+## Start from route behaviour
+
+For each route, identify whether its content is public or personalised, how frequently it changes, whether it must be indexed, and what the first useful interaction is. Then decide what can be rendered at build time, request time or in the browser.
+
+SSR can improve initial HTML availability but introduces server execution, data-fetch latency and caching complexity. CSR can make highly interactive applications straightforward but shifts more work to the device and may delay meaningful content. Static generation is efficient for stable content but needs a freshness and rebuild strategy. Streaming can expose useful parts earlier, but it does not make slow dependencies disappear.
+
+## Treat hydration as a contract
+
+Server and client must agree on the initial rendered state. Reading unstable browser-only values during server rendering can produce mismatches. Hydration also has a cost: HTML that arrives early may still be inert until its JavaScript is downloaded and executed.
+
+Avoid hydrating an entire page just because one region needs interaction. Islands or partial hydration can isolate the interactive surface, provided the boundaries do not create awkward duplicated state or excessive client coordination.
+
+## Loading is part of the route design
+
+Model navigation pending states, data boundaries, errors and cancellation. A route transition should not leave the previous page interactive with a misleading URL. If a user navigates away, obsolete work should be aborted where possible and late results must not overwrite the new route's state.
+
+## Interview exercise
+
+Design a marketplace with public category pages, personalised recommendations and an authenticated order history. Choose a rendering strategy per route. Explain cache boundaries, hydration scope and how a user switching accounts affects already-rendered content.

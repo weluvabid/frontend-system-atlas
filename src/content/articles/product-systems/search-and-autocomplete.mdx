@@ -1,0 +1,47 @@
+---
+id: 'search-and-autocomplete'
+title: 'Search and autocomplete'
+domain: 'product-systems'
+summary: 'Design query handling, retrieval, ranking, cancellation and a responsive result experience.'
+difficulty: 'advanced'
+minutes: 22
+tags: ['search', 'autocomplete']
+searchTerms: ['search and autocomplete', 'search', 'autocomplete']
+prerequisites: ['data-fetching-and-cache-architecture']
+related: []
+featured: true
+---
+
+Search is a pipeline, not an input with a dropdown. The system turns partial intent into candidate results, ranks them, presents them without losing keyboard control and keeps the visible result set aligned with the latest query.
+
+## Decide where retrieval happens
+
+A small, mostly static corpus can be indexed at build time and searched in the browser. This avoids a runtime service and can work offline, but index download, memory use and CPU cost are paid by the device. A large or frequently changing corpus generally needs a server-side retrieval service. Hybrid designs can keep recent or personal data local while querying a remote index for the broader corpus.
+
+Clarify what search means: prefix matching, full-text retrieval, fuzzy matching, filters, semantic retrieval or some combination. Ranking should reflect the product's intent. Exact title matches may outrank body mentions; recency may matter for activity search but not documentation search.
+
+## Keep query and result identity aligned
+
+Debounce input to avoid unnecessary work, but don't mistake debounce for race protection. If query `ca` starts before `cat` and returns afterwards, the older result must not replace the newer one. Use AbortController where possible and a monotonically increasing request generation or query identity to reject late results.
+
+Represent the visible state explicitly: idle, loading, results, empty, error. Keep the active keyboard option separate from the selected result. Support arrow keys, Enter, Escape and a clear announcement strategy for assistive technology.
+
+## Scale the index and interaction separately
+
+A compact index, worker-based retrieval and bounded result count can keep local search responsive. Server search may need pagination, query limits and rate controls. Don't download every result simply because the UI shows ten. Cache only where freshness and privacy permit it.
+
+## Trace one query end to end
+
+The user types a character. The input updates immediately, but retrieval waits until the debounce window closes. The request captures the query, active organisation and filter set as one immutable input. A new keystroke invalidates the previous generation and aborts its request where possible. When a response arrives, the UI checks that its generation is still current before committing results. Ranking happens against a bounded candidate set, then the result list receives stable keys so highlighting and keyboard focus do not jump unnecessarily.
+
+The selected suggestion is a different concept from the highlighted suggestion. Arrow keys move the active option; Enter commits it; Escape closes the popup without destroying the query. If the query changes, the active option should reset or be reconciled against the new result identities. Screen readers need the result count and active option announced without reading the entire list on every keystroke.
+
+## Know when local search stops being cheap
+
+A browser index is attractive while the corpus is modest and can be shipped efficiently. Measure compressed transfer size, decompressed memory and query latency on low-end devices. Moving retrieval to a worker protects input responsiveness but does not remove memory cost. Moving it to the server reduces client work but adds network latency, service availability and privacy considerations. The right boundary follows the corpus and product requirements, not fashion.
+
+Filters also affect ranking. A query scoped to the current project should not fetch global results and discard most of them in the browser if access control and dataset size require server filtering. Enforce permissions during retrieval; filtering results after they reach the client is not a security boundary.
+
+## Interview exercise
+
+Design global search for a project-management product. Search across projects, tasks and people. The user can switch organisations while a query is in flight. Explain ranking, request cancellation, cache scope, keyboard interaction and how you would evolve from a small corpus to millions of records.

@@ -1,0 +1,31 @@
+---
+id: 'map-based-application'
+title: 'Map-based application'
+domain: 'editors-platforms'
+summary: 'Design viewport-driven geospatial queries, marker clustering, selection and synchronised list views.'
+difficulty: 'advanced'
+minutes: 20
+tags: ['maps', 'geospatial']
+searchTerms: ['map-based application', 'maps', 'geospatial']
+prerequisites: ['data-fetching-and-cache-architecture']
+related: []
+featured: false
+---
+
+A map interface is driven by the viewport. The data required for one geographic region changes as the user pans and zooms, and the number of candidate features can be far larger than the number that should be rendered.
+
+## Make the viewport part of query identity
+
+Represent the visible bounds, zoom level, filters and selected entity explicitly. Debounce or otherwise coalesce rapid viewport changes, cancel obsolete requests and avoid querying on every pointer movement. The backend may return vector tiles, clustered points or bounded feature sets depending on density and interaction needs.
+
+## Separate map rendering from domain state
+
+The map library owns low-level rendering and gestures. The application owns selected entities, filters, route intent and synchronised list state. A marker click should select a stable entity ID; it should not make a rendered marker object the source of truth. When the selected item is outside the current viewport, the application needs a defined policy for preserving or clearing selection.
+
+## Scale the visual layer
+
+Thousands of individual DOM markers are usually expensive. Use clustering, vector tiles, canvas or WebGL as density requires. Keep accessible alternatives such as a result list, keyboard navigation and textual details. Map movement should not unexpectedly steal focus or make the entire application unusable without a pointer.
+
+## Interview exercise
+
+Design a delivery-tracking map with 30,000 moving vehicles, filters and a linked results list. Explain viewport queries, update frequency, clustering, selection consistency and how you avoid re-rendering the entire map for every location update.

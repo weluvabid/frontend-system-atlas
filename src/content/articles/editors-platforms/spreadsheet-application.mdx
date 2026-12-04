@@ -1,0 +1,49 @@
+---
+id: 'spreadsheet-application'
+title: 'Spreadsheet application'
+domain: 'editors-platforms'
+summary: 'Design a spreadsheet around a dependency graph, incremental recalculation, virtualised cells and durable edits.'
+difficulty: 'advanced'
+minutes: 24
+tags: ['spreadsheet', 'dependency-graph']
+searchTerms: ['spreadsheet application', 'spreadsheet', 'dependency-graph']
+prerequisites: ['frontend-state-ownership']
+related: []
+featured: true
+---
+
+A spreadsheet is a reactive computation engine with a grid attached. The hard part is not rendering cells; it is maintaining correct dependencies and recalculating only what changed while the user edits a large document.
+
+## Model cells and formulas separately
+
+A cell has an identity, raw input and computed value. A formula references other cells, creating a dependency graph. When a cell changes, the engine identifies downstream dependants and recalculates the affected subgraph in dependency order. Cycles need explicit detection and a defined error representation.
+
+Do not store every computed value as an independent source of truth. Cache computed results with dependency versions or invalidation metadata. A formula parser should produce a representation the evaluator can inspect; evaluating arbitrary JavaScript from cell text is not a safe formula engine.
+
+## Incremental work matters
+
+Recalculating the entire workbook after each keystroke becomes expensive. Track dependency edges, batch edits and schedule recalculation outside the most latency-sensitive input path. Large calculations may need a worker. The UI should distinguish stale calculated values from current ones if work is asynchronous.
+
+## Rendering is a separate scale problem
+
+A workbook can contain millions of logical cells but only a small viewport is visible. Virtualise rows and columns, keep stable cell identity and manage focus independently of mounted DOM nodes. Clipboard, selection ranges, frozen panes and keyboard navigation all need a coherent coordinate model.
+
+## Persistence and collaboration
+
+Autosave should operate on document changes or operation batches, not serialise the entire workbook after every keystroke. Collaborative editing introduces concurrent formula changes and revision semantics beyond the calculation graph itself.
+
+## Keep formula evaluation deterministic
+
+A formula engine needs a defined grammar, value model and error model. A formula such as `=A1+B1` should parse into an expression tree with explicit references. Evaluation should not use `eval` or execute arbitrary script. Functions need defined coercion, date, range and error semantics so the same workbook does not behave differently across browsers.
+
+When a cell changes, mark dependent nodes dirty and schedule recalculation. If a formula references a range, the dependency representation should avoid expanding huge ranges into millions of individual edges. Use range-aware dependency structures or indexed interval queries where workbook size justifies the complexity. Detect cycles during dependency updates and surface a stable formula error rather than recursing until the stack overflows.
+
+## Undo and autosave operate on commands
+
+Represent edits as commands with enough before/after information to reverse them. A multi-cell paste should generally be one undo step. Autosave can persist operation batches with a workbook revision, then compact them into snapshots periodically. If a save response is lost, retry using the same operation identity. Do not serialise the entire workbook on every keystroke.
+
+The calculation engine and canvas/grid renderer should communicate through a bounded change protocol. Recalculating a large dependency graph should not block typing or scroll. A worker can own evaluation, but messages need versioning so stale calculation results do not overwrite newer edits.
+
+## Interview exercise
+
+Design a spreadsheet with 100,000 rows, formulas across sheets, undo/redo and autosave. Explain dependency tracking, incremental recalculation, worker boundaries, virtualisation and how you would detect circular references.
